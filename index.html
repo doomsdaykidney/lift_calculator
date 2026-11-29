@@ -3,14 +3,38 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827">
   <title>1RM Lift Calculator</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main class="container">
-    <h1>1RM Lift Calculator</h1>
-    <p>Estimate your one-rep max across exercises based on previous lifts.</p>
-    <p class="status">Coming soon.</p>
+    <header class="header">
+      <h1>1RM Lift Calculator</h1>
+      <p class="subtitle">Upload a FitNotes CSV export to review your recent lifts and generate your next training block.</p>
+    </header>
+
+    <section class="card" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">1. FitNotes CSV Export</h2>
+      <label class="file-label" for="csv-file">
+        <span class="file-button">Choose FitNotes CSV</span>
+        <input id="csv-file" type="file" accept=".csv,text/csv">
+      </label>
+      <p id="upload-status" class="status">No file loaded yet. Everything stays locally in your browser.</p>
+    </section>
+
+    <section id="summary-section" class="card hidden" aria-labelledby="summary-heading">
+      <h2 id="summary-heading">2. Recent Summary</h2>
+      <p class="hint">Showing the last 5 best sets for each lift. The 3 most recent are selected by default — toggle any session to adjust your Training Max.</p>
+      <div id="summary-exercises" class="summary-exercises"></div>
+    </section>
+
+    <section id="block-section" class="card hidden" aria-labelledby="block-heading">
+      <h2 id="block-heading">3. Next Training Block (ABABAB)</h2>
+      <p class="hint">6 sessions generated from your selected lifts (2 working sets at RPE 8 + 1 AMRAP set). Copy Home or Work JSON and paste into FitNotes via <strong>(…) → Import Workout</strong> on an empty day.</p>
+      <div id="block-sessions" class="block-sessions"></div>
+    </section>
   </main>
 
   <script type="module" src="script.js"></script>
