@@ -123,6 +123,10 @@ export function calcTargetWeight(oneRepMax, numReps, profileId = "home-barbell")
  * @returns {"barbell"|"dumbbell"}
  */
 export function inferEquipmentType(exerciseData) {
+  if (!exerciseData || !Array.isArray(exerciseData.sessions)) {
+    return "barbell";
+  }
+
   const weights = new Set();
 
   for (const session of exerciseData.sessions) {
@@ -182,6 +186,10 @@ export function inferEquipmentType(exerciseData) {
  * @returns {Array<{ date: string, bestSet: Object, estimated1RM: number }>}
  */
 export function getRecentBestSessions(exerciseData, limit = 5) {
+  if (!exerciseData || !Array.isArray(exerciseData.sessions)) {
+    return [];
+  }
+
   const results = [];
 
   for (const session of exerciseData.sessions) {

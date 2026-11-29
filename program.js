@@ -20,11 +20,9 @@ import {
   estimateOneRepMaxRaw,
   calcTargetWeight,
   getRepsForRpe,
-  inferEquipmentType,
-  getRecentBestSessions,
   calculateTrainingMax,
-} from "./calculator.js";
-import { FITNOTES_EXERCISE_KIND, buildFitNotesWorkout } from "./fitnotes.js";
+} from "./calculator.js?v=3";
+import { FITNOTES_EXERCISE_KIND, buildFitNotesWorkout } from "./fitnotes.js?v=3";
 
 export const MAIN_LIFTS = Object.freeze([
   "Barbell Squat",
@@ -109,36 +107,27 @@ function getProfileIdForGym(gym, equipment = "barbell") {
 }
 
 /**
- * Generate the full 6-workout ABABAB training block from parsed FitNotes exercises.
+ * Generate the full 6-workout ABABAB training block from saved lift summaries.
  *
- * @param {Map<string, Object>} exercisesMap - Output of parser.groupByExercise()
+ * @param {Map<string, { equipment: "barbell"|"dumbbell", recentSessions: Array, selectedDates: Set<string> }>} liftsMap
  * @param {Object} [options]
  * @param {"home"|"work"} [options.gym="home"]
- * @param {Map<string, Set<string>>} [options.selectedDatesByExercise]
  * @returns {Array<Object>} Array of 6 generated session objects
  */
-export function generateTrainingBlock(
-  exercisesMap,
-  { gym = "home", selectedDatesByExercise = new Map() } = {}
-) {
+export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
   const workingRpe = 8;
   const rir = 2;
 
   const liftStats = new Map();
 
   for (const name of MAIN_LIFTS) {
-    const data = exercisesMap.get(name);
-    if (!data) {
+    const lift = liftsMap.get(name);
+    if (!lift) {
       continue;
     }
-    const recentSessions = getRecentBestSessions(data, 5);
-    const selectedDates =
-      selectedDatesByExercise.get(name) ||
-      new Set(recentSessions.slice(0, 3).map((s) => s.date));
-
     liftStats.set(name, {
-      equipment: inferEquipmentType(data),
-      trainingMax: calculateTrainingMax(recentSessions, selectedDates),
+      equipment: lift.equipment,
+      trainingMax: calculateTrainingMax(lift.recentSessions, lift.selectedDates),
     });
   }
 

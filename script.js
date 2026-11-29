@@ -1,58 +1,139 @@
-import { parseFitNotesCsv, groupByExercise } from "./parser.js";
+import { parseFitNotesCsv, groupByExercise } from "./parser.js?v=3";
 import {
   inferEquipmentType,
   getRecentBestSessions,
   calculateTrainingMax,
-} from "./calculator.js";
-import { MAIN_LIFTS, generateTrainingBlock } from "./program.js";
+} from "./calculator.js?v=3";
+import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=3";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
+const clearDataBtn = document.getElementById("clear-data-btn");
 const summarySection = document.getElementById("summary-section");
 const summaryExercisesContainer = document.getElementById("summary-exercises");
 const blockSection = document.getElementById("block-section");
 const blockSessionsContainer = document.getElementById("block-sessions");
 
+const STORAGE_KEY = "lift_calculator_state_v1";
 const DEFAULT_RECENT_SELECTED = 3;
 const RECENT_DISPLAY_LIMIT = 5;
 
 const state = {
-  exercises: new Map(),
-  // Map<exerciseName, Set<date>>
-  selectedDatesByExercise: new Map(),
+  // Map<exerciseName, { equipment, recentSessions, selectedDates: Set<string> }>
+  lifts: new Map(),
+  meta: null,
 };
 
 function formatNum(value, decimals = 2) {
   return Number(value).toFixed(decimals);
 }
 
-function initDefaultSelections() {
-  state.selectedDatesByExercise.clear();
+function saveState() {
+  try {
+    const liftsObj = {};
+    for (const [name, lift] of state.lifts.entries()) {
+      liftsObj[name] = {
+        equipment: lift.equipment,
+        recentSessions: lift.recentSessions.map((s) => ({
+          date: s.date,
+          bestSet: {
+            weightKg: s.bestSet.weightKg,
+            reps: s.bestSet.reps,
+          },
+          estimated1RM: s.estimated1RM,
+        })),
+        selectedDates: Array.from(lift.selectedDates),
+      };
+    }
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        meta: state.meta,
+        lifts: liftsObj,
+      })
+    );
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+function loadSavedState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return false;
+    }
+
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.lifts) {
+      return false;
+    }
+
+    state.lifts.clear();
+    for (const [name, lift] of Object.entries(parsed.lifts)) {
+      state.lifts.set(name, {
+        equipment: lift.equipment === "dumbbell" ? "dumbbell" : "barbell",
+        recentSessions: Array.isArray(lift.recentSessions) ? lift.recentSessions : [],
+        selectedDates: new Set(Array.isArray(lift.selectedDates) ? lift.selectedDates : []),
+      });
+    }
+    state.meta = parsed.meta || null;
+
+    return state.lifts.size > 0;
+  } catch {
+    return false;
+  }
+}
+
+function clearSavedState() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+  state.lifts.clear();
+  state.meta = null;
+  csvFileInput.value = "";
+  uploadStatus.classList.remove("error");
+  uploadStatus.textContent = "No file loaded yet. Everything stays locally in your browser.";
+  clearDataBtn.classList.add("hidden");
+  summarySection.classList.add("hidden");
+  blockSection.classList.add("hidden");
+}
+
+function buildLiftsFromParsed(exercisesMap) {
+  state.lifts.clear();
 
   for (const name of MAIN_LIFTS) {
-    const data = state.exercises.get(name);
+    const data = exercisesMap.get(name);
     if (!data) {
       continue;
     }
-    const recent = getRecentBestSessions(data, RECENT_DISPLAY_LIMIT);
-    const defaultSelected = new Set(
-      recent.slice(0, DEFAULT_RECENT_SELECTED).map((s) => s.date)
+    const recentSessions = getRecentBestSessions(data, RECENT_DISPLAY_LIMIT);
+    const selectedDates = new Set(
+      recentSessions.slice(0, DEFAULT_RECENT_SELECTED).map((s) => s.date)
     );
-    state.selectedDatesByExercise.set(name, defaultSelected);
+    state.lifts.set(name, {
+      equipment: inferEquipmentType(data),
+      recentSessions,
+      selectedDates,
+    });
   }
 }
 
 function renderRecentSummary() {
-  if (state.exercises.size === 0) {
+  if (state.lifts.size === 0) {
     summarySection.classList.add("hidden");
     return;
   }
 
   summarySection.classList.remove("hidden");
+  clearDataBtn.classList.remove("hidden");
   summaryExercisesContainer.innerHTML = "";
 
   for (const name of MAIN_LIFTS) {
-    const data = state.exercises.get(name);
+    const lift = state.lifts.get(name);
     const card = document.createElement("article");
     card.className = "summary-card";
 
@@ -66,7 +147,7 @@ function renderRecentSummary() {
     title.textContent = name;
     titleGroup.appendChild(title);
 
-    if (!data) {
+    if (!lift || lift.recentSessions.length === 0) {
       header.appendChild(titleGroup);
       const emptyMsg = document.createElement("p");
       emptyMsg.className = "hint";
@@ -76,15 +157,12 @@ function renderRecentSummary() {
       continue;
     }
 
-    const equipment = inferEquipmentType(data);
     const eqBadge = document.createElement("span");
     eqBadge.className = "badge";
-    eqBadge.textContent = equipment === "dumbbell" ? "Dumbbell" : "Barbell";
+    eqBadge.textContent = lift.equipment === "dumbbell" ? "Dumbbell" : "Barbell";
     titleGroup.appendChild(eqBadge);
 
-    const recentSessions = getRecentBestSessions(data, RECENT_DISPLAY_LIMIT);
-    const selectedDates = state.selectedDatesByExercise.get(name) || new Set();
-    const trainingMax = calculateTrainingMax(recentSessions, selectedDates);
+    const trainingMax = calculateTrainingMax(lift.recentSessions, lift.selectedDates);
 
     const tmEl = document.createElement("span");
     tmEl.className = "summary-tm";
@@ -111,8 +189,8 @@ function renderRecentSummary() {
 
     const tbody = document.createElement("tbody");
 
-    for (const session of recentSessions) {
-      const isSelected = selectedDates.has(session.date);
+    for (const session of lift.recentSessions) {
+      const isSelected = lift.selectedDates.has(session.date);
       const tr = document.createElement("tr");
       if (!isSelected) {
         tr.classList.add("unselected");
@@ -126,10 +204,11 @@ function renderRecentSummary() {
       checkbox.setAttribute("aria-label", `Use ${name} session on ${session.date}`);
       checkbox.addEventListener("change", () => {
         if (checkbox.checked) {
-          selectedDates.add(session.date);
+          lift.selectedDates.add(session.date);
         } else {
-          selectedDates.delete(session.date);
+          lift.selectedDates.delete(session.date);
         }
+        saveState();
         renderRecentSummary();
         renderTrainingBlock();
       });
@@ -177,23 +256,13 @@ function createCopyButton(label, jsonString, extraClass = "") {
 }
 
 function renderTrainingBlock() {
-  if (state.exercises.size === 0) {
+  if (state.lifts.size === 0) {
     blockSection.classList.add("hidden");
     return;
   }
 
-  const sharedOptions = {
-    selectedDatesByExercise: state.selectedDatesByExercise,
-  };
-
-  const homeSessions = generateTrainingBlock(state.exercises, {
-    ...sharedOptions,
-    gym: "home",
-  });
-  const workSessions = generateTrainingBlock(state.exercises, {
-    ...sharedOptions,
-    gym: "work",
-  });
+  const homeSessions = generateTrainingBlock(state.lifts, { gym: "home" });
+  const workSessions = generateTrainingBlock(state.lifts, { gym: "work" });
 
   blockSection.classList.remove("hidden");
   blockSessionsContainer.innerHTML = "";
@@ -275,17 +344,48 @@ csvFileInput.addEventListener("change", async (event) => {
     const start = performance.now();
     const text = await file.text();
     const records = parseFitNotesCsv(text);
-    state.exercises = groupByExercise(records);
-    initDefaultSelections();
+    const exercisesMap = groupByExercise(records);
+    buildLiftsFromParsed(exercisesMap);
     const elapsedMs = Math.round(performance.now() - start);
 
-    uploadStatus.textContent = `Loaded ${file.name} (${records.length.toLocaleString()} sets across ${state.exercises.size} exercises in ${elapsedMs} ms).`;
+    state.meta = {
+      fileName: file.name,
+      totalSets: records.length,
+      totalExercises: exercisesMap.size,
+      importedAt: new Date().toISOString(),
+    };
+
+    saveState();
+
+    uploadStatus.textContent = `Loaded ${file.name} (${records.length.toLocaleString()} sets across ${exercisesMap.size} exercises in ${elapsedMs} ms). Saved locally for offline use.`;
     renderRecentSummary();
     renderTrainingBlock();
   } catch (err) {
     uploadStatus.classList.add("error");
     uploadStatus.textContent = err.message || "Could not parse CSV file.";
-    summarySection.classList.add("hidden");
-    blockSection.classList.add("hidden");
   }
 });
+
+clearDataBtn.addEventListener("click", clearSavedState);
+
+// Restore saved data on page load if available
+if (loadSavedState()) {
+  const fileLabel = state.meta?.fileName || "previous import";
+  const savedDate = state.meta?.importedAt
+    ? new Date(state.meta.importedAt).toLocaleString()
+    : "";
+  uploadStatus.textContent = savedDate
+    ? `Restored ${fileLabel} (saved ${savedDate}).`
+    : `Restored ${fileLabel}.`;
+  renderRecentSummary();
+  renderTrainingBlock();
+}
+
+// Register offline Service Worker (works on HTTPS / GitHub Pages and localhost)
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      // Non-HTTPS LAN preview skips service worker silently
+    });
+  });
+}
