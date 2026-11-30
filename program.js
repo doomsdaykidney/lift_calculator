@@ -33,8 +33,8 @@ export const MAIN_LIFTS = Object.freeze([
 ]);
 
 export const BLOCK_PHASES = Object.freeze([
-  { id: "high-volume", label: "High Volume", candidateReps: [9, 10], warmupPcts: [0.5, 0.8] },
-  { id: "medium", label: "Medium", candidateReps: [5, 6, 7], warmupPcts: [0.5, 0.75, 0.9] },
+  { id: "high-volume", label: "Volume", candidateReps: [9, 10], warmupPcts: [0.5, 0.8] },
+  { id: "medium", label: "Middle", candidateReps: [5, 6, 7], warmupPcts: [0.5, 0.75, 0.9] },
   { id: "heavy", label: "Heavy", candidateReps: [2, 3], warmupPcts: [0.5, 0.65, 0.8, 0.9] },
 ]);
 

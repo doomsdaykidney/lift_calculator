@@ -4,7 +4,7 @@ import {
   getRecentBestSessions,
   calculateTrainingMax,
 } from "./calculator.js?v=3";
-import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=13";
+import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=20";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
@@ -355,14 +355,6 @@ function renderTrainingBlock() {
 
     header.append(title, badge);
 
-    // Single shared Home | Work column header for the whole session card
-    const gymColumnsHeader = document.createElement("div");
-    gymColumnsHeader.className = "gym-columns-header";
-    gymColumnsHeader.innerHTML = `
-      <span class="gym-column-label gym-home">Home</span>
-      <span class="gym-column-label gym-work">Work</span>
-    `;
-
     const exercisesWrap = document.createElement("div");
     exercisesWrap.className = "workout-exercises";
 
@@ -422,7 +414,7 @@ function renderTrainingBlock() {
       createCopyButton("Copy Work", workJson, "copy-button-secondary")
     );
 
-    card.append(header, gymColumnsHeader, exercisesWrap, actions);
+    card.append(header, exercisesWrap, actions);
     blockSessionsContainer.appendChild(card);
   }
 }
