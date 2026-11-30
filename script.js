@@ -281,6 +281,40 @@ function createCopyButton(label, jsonString, extraClass = "") {
   return btn;
 }
 
+function buildSetTable(exercise) {
+  const table = document.createElement("table");
+  table.className = "set-table";
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th>Weight</th>
+        <th>Reps</th>
+      </tr>
+    </thead>
+  `;
+
+  const tbody = document.createElement("tbody");
+
+  for (const set of exercise.sets) {
+    const tr = document.createElement("tr");
+    if (set.isWarmup) {
+      tr.classList.add("warmup-row");
+    }
+
+    const tdWeight = document.createElement("td");
+    tdWeight.textContent = `${set.weight}`;
+
+    const tdReps = document.createElement("td");
+    tdReps.textContent = set.notes === "AMRAP" ? `${set.reps}+` : `${set.reps}`;
+
+    tr.append(tdWeight, tdReps);
+    tbody.appendChild(tr);
+  }
+
+  table.appendChild(tbody);
+  return table;
+}
+
 function renderTrainingBlock() {
   if (state.lifts.size === 0) {
     blockSection.classList.add("hidden");
@@ -313,33 +347,58 @@ function renderTrainingBlock() {
 
     header.append(title, badge);
 
-    const list = document.createElement("ul");
-    list.className = "workout-list";
+    // Single shared Home | Work column header for the whole session card
+    const gymColumnsHeader = document.createElement("div");
+    gymColumnsHeader.className = "gym-columns-header";
+    gymColumnsHeader.innerHTML = `
+      <span class="gym-column-label">Home</span>
+      <span class="gym-column-label">Work</span>
+    `;
+
+    const exercisesWrap = document.createElement("div");
+    exercisesWrap.className = "workout-exercises";
 
     for (let j = 0; j < homeSession.exercises.length; j++) {
       const homeEx = homeSession.exercises[j];
       const workEx = workSession.exercises[j];
 
-      const li = document.createElement("li");
-      li.className = "workout-item";
-
-      const nameEl = document.createElement("span");
-      nameEl.className = "workout-item-name";
-      nameEl.textContent = homeEx.name;
-
-      const detailEl = document.createElement("span");
-      detailEl.className = "workout-item-detail";
+      const block = document.createElement("div");
+      block.className = "workout-exercise-block";
 
       if (homeEx.isBodyweight) {
+        const bwRow = document.createElement("div");
+        bwRow.className = "workout-bodyweight-row";
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "workout-item-name";
+        nameEl.textContent = homeEx.name;
+
+        const detailEl = document.createElement("span");
+        detailEl.className = "workout-item-detail";
         detailEl.textContent = `Bodyweight × ${homeEx.sets[0].reps}`;
-      } else if (homeEx.missingData) {
-        detailEl.textContent = "Select at least one recent session above";
+
+        bwRow.append(nameEl, detailEl);
+        block.appendChild(bwRow);
       } else {
-        detailEl.textContent = `Home: ${homeEx.targetWeight} kg (2×${homeEx.subMaxReps}, 1×${homeEx.amrapTargetReps}+) · Work: ${workEx.targetWeight} kg (2×${workEx.subMaxReps}, 1×${workEx.amrapTargetReps}+)`;
+        const nameEl = document.createElement("div");
+        nameEl.className = "workout-item-name";
+        nameEl.textContent = homeEx.name;
+        block.appendChild(nameEl);
+
+        if (homeEx.missingData) {
+          const emptyEl = document.createElement("p");
+          emptyEl.className = "workout-item-detail";
+          emptyEl.textContent = "Select at least one recent session above";
+          block.appendChild(emptyEl);
+        } else {
+          const pair = document.createElement("div");
+          pair.className = "gym-tables-pair";
+          pair.append(buildSetTable(homeEx), buildSetTable(workEx));
+          block.appendChild(pair);
+        }
       }
 
-      li.append(nameEl, detailEl);
-      list.appendChild(li);
+      exercisesWrap.appendChild(block);
     }
 
     const homeJson = JSON.stringify(homeSession.fitNotesWorkout, null, 2);
@@ -352,7 +411,7 @@ function renderTrainingBlock() {
       createCopyButton("Copy Work JSON", workJson, "copy-button-secondary")
     );
 
-    card.append(header, list, actions);
+    card.append(header, gymColumnsHeader, exercisesWrap, actions);
     blockSessionsContainer.appendChild(card);
   }
 }
