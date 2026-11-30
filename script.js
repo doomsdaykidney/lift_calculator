@@ -28,6 +28,30 @@ function formatNum(value, decimals = 2) {
   return Number(value).toFixed(decimals);
 }
 
+/**
+ * Format an ISO date string (YYYY-MM-DD) for display as DD-MM-YYYY.
+ */
+function formatDate(isoDate) {
+  const parts = String(isoDate).split("-");
+  if (parts.length !== 3) {
+    return isoDate;
+  }
+  const [year, month, day] = parts;
+  return `${day}-${month}-${year}`;
+}
+
+/**
+ * Format an ISO timestamp for display as DD-MM-YYYY HH:MM.
+ */
+function formatTimestamp(isoTimestamp) {
+  const d = new Date(isoTimestamp);
+  if (Number.isNaN(d.getTime())) {
+    return "";
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function saveState() {
   try {
     const liftsObj = {};
@@ -196,12 +220,14 @@ function renderRecentSummary() {
         tr.classList.add("unselected");
       }
 
+      const displayDate = formatDate(session.date);
+
       const tdCheck = document.createElement("td");
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.className = "session-checkbox";
       checkbox.checked = isSelected;
-      checkbox.setAttribute("aria-label", `Use ${name} session on ${session.date}`);
+      checkbox.setAttribute("aria-label", `Use ${name} session on ${displayDate}`);
       checkbox.addEventListener("change", () => {
         if (checkbox.checked) {
           lift.selectedDates.add(session.date);
@@ -215,7 +241,7 @@ function renderRecentSummary() {
       tdCheck.appendChild(checkbox);
 
       const tdDate = document.createElement("td");
-      tdDate.textContent = session.date;
+      tdDate.textContent = displayDate;
 
       const tdBest = document.createElement("td");
       tdBest.textContent = `${session.bestSet.weightKg} kg × ${session.bestSet.reps}`;
@@ -372,7 +398,7 @@ clearDataBtn.addEventListener("click", clearSavedState);
 if (loadSavedState()) {
   const fileLabel = state.meta?.fileName || "previous import";
   const savedDate = state.meta?.importedAt
-    ? new Date(state.meta.importedAt).toLocaleString()
+    ? formatTimestamp(state.meta.importedAt)
     : "";
   uploadStatus.textContent = savedDate
     ? `Restored ${fileLabel} (saved ${savedDate}).`
