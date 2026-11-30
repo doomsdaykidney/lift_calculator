@@ -6,13 +6,16 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827">
   <title>1RM Lift Calculator</title>
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <main class="container">
     <header class="header">
-      <h1>1RM Lift Calculator</h1>
-      <p class="subtitle">Upload a FitNotes CSV export to review your recent lifts and generate your next training block.</p>
+      <div class="header-row">
+        <h1>1RM Lift Calculator</h1>
+        <button id="help-open-btn" type="button" class="help-button" aria-haspopup="dialog">How it works</button>
+      </div>
+      <p class="subtitle">Generate your next FitNotes training block from previous lifts.</p>
     </header>
 
     <section class="card" aria-labelledby="upload-heading">
@@ -21,23 +24,58 @@
         <span class="file-button">Choose FitNotes CSV</span>
         <input id="csv-file" type="file" accept=".csv,text/csv">
       </label>
-      <p id="upload-status" class="status">No file loaded yet. Everything stays locally in your browser.</p>
+      <p id="upload-status" class="status">No file loaded yet.</p>
       <button id="clear-data-btn" type="button" class="clear-button hidden">Clear saved data</button>
     </section>
 
     <section id="summary-section" class="card hidden" aria-labelledby="summary-heading">
       <h2 id="summary-heading">2. Recent Summary</h2>
-      <p class="hint">Showing the last 5 best sets for each lift. The 3 most recent are selected by default — toggle any session to adjust your Training Max.</p>
+      <p class="hint">Select which recent sessions to include in each lift's Training Max.</p>
       <div id="summary-exercises" class="summary-exercises"></div>
     </section>
 
     <section id="block-section" class="card hidden" aria-labelledby="block-heading">
       <h2 id="block-heading">3. Next Training Block (ABABAB)</h2>
-      <p class="hint">6 sessions generated from your selected lifts (2 working sets at RPE 8 + 1 AMRAP set). Copy Home or Work JSON and paste into FitNotes via <strong>(…) → Import Workout</strong> on an empty day.</p>
+      <p class="hint">Copy a session's JSON to import into FitNotes.</p>
       <div id="block-sessions" class="block-sessions"></div>
     </section>
   </main>
 
-  <script type="module" src="script.js?v=10"></script>
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-dialog-title">
+    <div class="help-dialog-header">
+      <h2 id="help-dialog-title">How to Use &amp; How It Works</h2>
+      <button id="help-close-btn" type="button" class="help-close-button" aria-label="Close">×</button>
+    </div>
+    <div class="help-dialog-body">
+      <section class="help-section">
+        <h3>How to Use</h3>
+        <ol>
+          <li><strong>Export from FitNotes:</strong> In FitNotes on iOS, go to <em>Settings → Export CSV</em> and save the file to your iPhone's <strong>Files</strong> app.</li>
+          <li><strong>Upload your CSV:</strong> Tap <strong>Choose FitNotes CSV</strong>. All parsing happens locally on your device—nothing is uploaded—and your summary is saved for offline use.</li>
+          <li><strong>Review Recent Summary:</strong> Check the last 5 best sets for Squat, Bench, Overhead Press, and Deadlift. The 3 most recent are ticked by default; untick any out-of-routine session (or tick an older one) to update your Training Maxes live.</li>
+          <li><strong>Import into FitNotes:</strong> Tap <strong>Copy Home JSON</strong> or <strong>Copy Work JSON</strong> on a session, switch to an <em>empty</em> calendar day in FitNotes, tap <strong>(…) → Import Workout</strong>, paste, and tap <strong>Import</strong>.</li>
+        </ol>
+      </section>
+
+      <section class="help-section">
+        <h3>How It Works</h3>
+        <ul>
+          <li><strong>Estimated 1RM &amp; Training Max:</strong> Each set's 1RM is estimated with the Brzycki formula (<code>weight × 36 / (37 − reps)</code>). Each day's highest estimated 1RM is averaged across your ticked sessions to form your Training Max.</li>
+          <li><strong>ABABAB Training Block:</strong> Alternates <strong>Workout A</strong> (Pull Ups ×15, Bench Press, Deadlift) and <strong>Workout B</strong> (Pull Ups ×15, Overhead Press, Squat) across 3 phases:
+            <ul>
+              <li><em>Sessions 1 &amp; 2 (High Volume):</em> targets 9 or 10 reps</li>
+              <li><em>Sessions 3 &amp; 4 (Medium):</em> targets 5, 6, or 7 reps</li>
+              <li><em>Sessions 5 &amp; 6 (Heavy):</em> targets 2 or 3 reps</li>
+            </ul>
+          </li>
+          <li><strong>Conservative Rounding &amp; Rep Pick:</strong> Target weights always round <em>down</em> to your gym's increments (<strong>Home:</strong> 1 kg barbell / 4–41.5 kg in 1.5 kg dumbbell steps; <strong>Work:</strong> 2.5 kg barbell &amp; dumbbells). Within each phase's rep range, the app picks whichever rep count gives a rounded-down weight whose implied 1RM is closest to your Training Max.</li>
+          <li><strong>Working Sets:</strong> 2 sets at <strong>RPE 8</strong> (2 RIR) followed by 1 <strong>AMRAP</strong> set (RPE 10 / 0 RIR).</li>
+          <li><strong>Warmup Sets:</strong> Barbell lifts start with the empty bar (20 kg; Deadlift jumps to 70 kg first), step up by phase rounded to 10 kg (with one fewer warmup on Medium/Heavy OHP), keep jumps non-increasing into the working weight, and stay under RPE 7 with at most 8 reps per set.</li>
+        </ul>
+      </section>
+    </div>
+  </dialog>
+
+  <script type="module" src="script.js?v=12"></script>
 </body>
 </html>

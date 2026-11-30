@@ -13,6 +13,9 @@ const summarySection = document.getElementById("summary-section");
 const summaryExercisesContainer = document.getElementById("summary-exercises");
 const blockSection = document.getElementById("block-section");
 const blockSessionsContainer = document.getElementById("block-sessions");
+const helpOpenBtn = document.getElementById("help-open-btn");
+const helpCloseBtn = document.getElementById("help-close-btn");
+const helpDialog = document.getElementById("help-dialog");
 
 const STORAGE_KEY = "lift_calculator_state_v1";
 const DEFAULT_RECENT_SELECTED = 3;
@@ -120,7 +123,7 @@ function clearSavedState() {
   state.meta = null;
   csvFileInput.value = "";
   uploadStatus.classList.remove("error");
-  uploadStatus.textContent = "No file loaded yet. Everything stays locally in your browser.";
+  uploadStatus.textContent = "No file loaded yet.";
   clearDataBtn.classList.add("hidden");
   summarySection.classList.add("hidden");
   blockSection.classList.add("hidden");
@@ -460,6 +463,20 @@ csvFileInput.addEventListener("change", async (event) => {
 });
 
 clearDataBtn.addEventListener("click", clearSavedState);
+
+helpOpenBtn.addEventListener("click", () => {
+  helpDialog.showModal();
+});
+
+helpCloseBtn.addEventListener("click", () => {
+  helpDialog.close();
+});
+
+helpDialog.addEventListener("click", (event) => {
+  if (event.target === helpDialog) {
+    helpDialog.close();
+  }
+});
 
 // Restore saved data on page load if available
 if (loadSavedState()) {
