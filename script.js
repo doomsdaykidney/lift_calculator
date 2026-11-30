@@ -4,7 +4,7 @@ import {
   getRecentBestSessions,
   calculateTrainingMax,
 } from "./calculator.js?v=3";
-import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=3";
+import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=10";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
@@ -295,10 +295,15 @@ function buildSetTable(exercise, gymClass) {
 
   const tbody = document.createElement("tbody");
 
-  for (const set of exercise.sets) {
+  for (let i = 0; i < exercise.sets.length; i++) {
+    const set = exercise.sets[i];
+    const nextSet = exercise.sets[i + 1];
     const tr = document.createElement("tr");
     if (set.isWarmup) {
       tr.classList.add("warmup-row");
+      if (nextSet && !nextSet.isWarmup) {
+        tr.classList.add("warmup-end");
+      }
     }
 
     const tdWeight = document.createElement("td");

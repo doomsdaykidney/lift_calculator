@@ -395,6 +395,11 @@ h3 {
 
 .set-table tr.warmup-row td {
   color: var(--muted);
+  font-style: italic;
+}
+
+.set-table tr.warmup-end td {
+  border-bottom-width: 2px;
 }
 
 .copy-actions {

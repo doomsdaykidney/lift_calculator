@@ -17,6 +17,7 @@
  */
 
 import {
+  EQUIPMENT_PROFILES,
   estimateOneRepMaxRaw,
   calcTargetWeight,
   getRepsForRpe,
@@ -32,10 +33,161 @@ export const MAIN_LIFTS = Object.freeze([
 ]);
 
 export const BLOCK_PHASES = Object.freeze([
-  { id: "high-volume", label: "High Volume", candidateReps: [9, 10] },
-  { id: "medium", label: "Medium", candidateReps: [5, 6, 7] },
-  { id: "heavy", label: "Heavy", candidateReps: [2, 3] },
+  { id: "high-volume", label: "High Volume", candidateReps: [9, 10], warmupPcts: [0.5, 0.8] },
+  { id: "medium", label: "Medium", candidateReps: [5, 6, 7], warmupPcts: [0.5, 0.75, 0.9] },
+  { id: "heavy", label: "Heavy", candidateReps: [2, 3], warmupPcts: [0.5, 0.65, 0.8, 0.9] },
 ]);
+
+const EMPTY_BARBELL_KG = 20;
+const DEADLIFT_FIRST_LOAD_KG = 70;
+const WARMUP_ROUND_KG = 10;
+const MAX_WARMUP_REPS = 8;
+const MAX_WARMUP_RPE = 6; // Strictly below RPE 7
+
+function snapUp(value, step) {
+  return Math.round(Math.ceil(value / step - 1e-9) * step * 100) / 100;
+}
+
+function hasNonIncreasingJumps(sequence) {
+  for (let i = 0; i < sequence.length - 1; i++) {
+    const curr = Math.round((sequence[i + 1] - sequence[i]) * 100) / 100;
+    if (curr <= 0) {
+      return false;
+    }
+    if (i > 0) {
+      const prev = Math.round((sequence[i] - sequence[i - 1]) * 100) / 100;
+      if (curr > prev + 1e-9) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Generate barbell warmup sets:
+ * - Always starts with an empty barbell (20 kg) when workingWeight > 20 kg.
+ * - For Deadlift (when workingWeight > 70 kg), the first loaded warmup is 70 kg.
+ * - Uses phase-specific % of working weight rounded to nearest 10 kg.
+ * - Enforces monotonically non-increasing weight jumps all the way up to workingWeight,
+ *   allowing the final warmup set to use the gym's bar increment (step) if needed.
+ * - Keeps each set's RPE below 7 (RPE 6 max) and caps reps at 8.
+ */
+export function generateWarmupSets({
+  exerciseName = "",
+  workingWeight,
+  trainingMax,
+  phase,
+  equipment = "barbell",
+  step = 1,
+}) {
+  if (equipment !== "barbell" || !Number.isFinite(workingWeight) || workingWeight <= EMPTY_BARBELL_KG) {
+    return [];
+  }
+
+  const weights = [EMPTY_BARBELL_KG];
+  let pcts = phase.warmupPcts || [];
+  const isDeadlift = exerciseName === "Deadlift" && workingWeight > DEADLIFT_FIRST_LOAD_KG;
+  const isOverheadPress = exerciseName === "Overhead Press";
+
+  if (isDeadlift) {
+    weights.push(DEADLIFT_FIRST_LOAD_KG);
+    pcts = pcts.slice(1);
+  } else if (isOverheadPress && (phase.id === "medium" || phase.id === "heavy")) {
+    // Overhead Press needs one fewer warmup set on medium and heavy sessions
+    pcts = pcts.slice(1);
+  }
+
+  for (const pct of pcts) {
+    const rounded = Math.round((workingWeight * pct) / WARMUP_ROUND_KG) * WARMUP_ROUND_KG;
+    if (rounded > weights[weights.length - 1] && rounded < workingWeight) {
+      weights.push(rounded);
+    }
+  }
+
+  // Protect 20 kg (and 70 kg for Deadlift) from being dropped or shifted
+  const minProtected = isDeadlift ? 2 : 1;
+
+  for (let iter = 0; iter < 20; iter++) {
+    const seq = [...weights, workingWeight];
+    if (hasNonIncreasingJumps(seq)) {
+      break;
+    }
+
+    const diffs = [];
+    for (let i = 0; i < seq.length - 1; i++) {
+      diffs.push(Math.round((seq[i + 1] - seq[i]) * 100) / 100);
+    }
+
+    let badIdx = -1;
+    for (let i = 0; i < diffs.length - 1; i++) {
+      if (diffs[i + 1] > diffs[i] + 1e-9) {
+        badIdx = i;
+        break;
+      }
+    }
+    if (badIdx === -1) {
+      break;
+    }
+
+    // Final jump violation (between last warmup and workingWeight)
+    if (badIdx === diffs.length - 2 && weights.length > minProtected) {
+      const prevW = weights[weights.length - 2];
+      const prevPrevJump = badIdx > 0 ? diffs[badIdx - 1] : Infinity;
+      const midpoint = (prevW + workingWeight) / 2;
+
+      // Prefer a 10 kg multiple if it satisfies non-increasing jumps
+      const cand10 = snapUp(midpoint, WARMUP_ROUND_KG);
+      const jump10Prev = Math.round((cand10 - prevW) * 100) / 100;
+      const jump10Last = Math.round((workingWeight - cand10) * 100) / 100;
+      if (cand10 < workingWeight && jump10Prev <= prevPrevJump + 1e-9 && jump10Last <= jump10Prev + 1e-9) {
+        weights[weights.length - 1] = cand10;
+        continue;
+      }
+
+      // Otherwise allow the final warmup to snap to the gym's bar increment
+      const candStep = snapUp(midpoint, step);
+      const jumpStepPrev = Math.round((candStep - prevW) * 100) / 100;
+      const jumpStepLast = Math.round((workingWeight - candStep) * 100) / 100;
+      if (candStep < workingWeight && jumpStepPrev <= prevPrevJump + 1e-9 && jumpStepLast <= jumpStepPrev + 1e-9) {
+        weights[weights.length - 1] = candStep;
+        continue;
+      }
+
+      // If neither fits under prevPrevJump, drop the second-to-last (or last) unprotected warmup
+      const dropIdx = weights.length - 2 >= minProtected ? weights.length - 2 : weights.length - 1;
+      weights.splice(dropIdx, 1);
+      continue;
+    }
+
+    // Interior violation: weights[badIdx + 1] is too close to weights[badIdx]
+    const p = badIdx + 1;
+    if (p >= minProtected) {
+      const cand = weights[p] + WARMUP_ROUND_KG;
+      const nextW = seq[p + 1];
+      const prevJump = badIdx > 0 ? diffs[badIdx - 1] : Infinity;
+      if (cand < nextW && cand - weights[p - 1] <= prevJump + 1e-9) {
+        weights[p] = cand;
+      } else {
+        weights.splice(p, 1);
+      }
+    } else if (weights.length > minProtected) {
+      weights.splice(minProtected, 1);
+    } else {
+      break;
+    }
+  }
+
+  return weights.map((weight) => {
+    const repsAtRpe6 = getRepsForRpe(MAX_WARMUP_RPE, weight, trainingMax);
+    const reps = Math.min(MAX_WARMUP_REPS, Math.max(1, repsAtRpe6));
+    return {
+      weight,
+      reps,
+      isWarmup: true,
+    };
+  });
+}
 
 export const WORKOUT_TEMPLATES = Object.freeze({
   A: {
@@ -182,11 +334,21 @@ export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
       }
 
       const subMaxReps = Math.max(1, getRepsForRpe(workingRpe, target.weight, stats.trainingMax));
-      const sets = [
+      const profile = EQUIPMENT_PROFILES[profileId] || EQUIPMENT_PROFILES["home-barbell"];
+      const warmupSets = generateWarmupSets({
+        exerciseName: ex.name,
+        workingWeight: target.weight,
+        trainingMax: stats.trainingMax,
+        phase,
+        equipment: stats.equipment,
+        step: profile.step,
+      });
+      const workingSets = [
         { weight: target.weight, reps: subMaxReps, rpe: workingRpe, rir },
         { weight: target.weight, reps: subMaxReps, rpe: workingRpe, rir },
         { weight: target.weight, reps: target.reps, rpe: 10, rir: 0, notes: "AMRAP" },
       ];
+      const sets = [...warmupSets, ...workingSets];
 
       return {
         name: ex.name,
