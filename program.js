@@ -195,8 +195,8 @@ export const WORKOUT_TEMPLATES = Object.freeze({
     label: "Workout A",
     exercises: [
       { name: "Pull Up", category: "Back", bodyweightReps: 15 },
-      { name: "Flat Barbell Bench Press", category: "Chest" },
-      { name: "Deadlift", category: "Back" },
+      { name: "Flat Barbell Bench Press", shortName: "BP", category: "Chest" },
+      { name: "Deadlift", shortName: "DL", category: "Back" },
     ],
   },
   B: {
@@ -204,8 +204,8 @@ export const WORKOUT_TEMPLATES = Object.freeze({
     label: "Workout B",
     exercises: [
       { name: "Pull Up", category: "Back", bodyweightReps: 15 },
-      { name: "Overhead Press", category: "Shoulders" },
-      { name: "Barbell Squat", category: "Legs" },
+      { name: "Overhead Press", shortName: "OHP", category: "Shoulders" },
+      { name: "Barbell Squat", shortName: "SQ", category: "Legs" },
     ],
   },
 });
@@ -268,7 +268,6 @@ function getProfileIdForGym(gym, equipment = "barbell") {
  */
 export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
   const workingRpe = 8;
-  const rir = 2;
 
   const liftStats = new Map();
 
@@ -283,7 +282,10 @@ export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
     });
   }
 
-  return BLOCK_SCHEDULE.map(({ sessionNumber, workoutId, phaseIndex }) => {
+  const gymLabel = gym === "work" ? "Work Gym" : "Home Gym";
+
+  // First pass: compute planned exercises for all 6 sessions
+  const draftedSessions = BLOCK_SCHEDULE.map(({ sessionNumber, workoutId, phaseIndex }) => {
     const template = WORKOUT_TEMPLATES[workoutId];
     const phase = BLOCK_PHASES[phaseIndex];
 
@@ -309,6 +311,7 @@ export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
       if (!stats || stats.trainingMax === null) {
         return {
           name: ex.name,
+          shortName: ex.shortName || ex.name,
           category: ex.category,
           isBodyweight: false,
           missingData: true,
@@ -324,6 +327,7 @@ export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
       if (!target) {
         return {
           name: ex.name,
+          shortName: ex.shortName || ex.name,
           category: ex.category,
           isBodyweight: false,
           missingData: true,
@@ -344,14 +348,15 @@ export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
         step: profile.step,
       });
       const workingSets = [
-        { weight: target.weight, reps: subMaxReps, rpe: workingRpe, rir },
-        { weight: target.weight, reps: subMaxReps, rpe: workingRpe, rir },
-        { weight: target.weight, reps: target.reps, rpe: 10, rir: 0, notes: "AMRAP" },
+        { weight: target.weight, reps: subMaxReps, rpe: workingRpe },
+        { weight: target.weight, reps: subMaxReps, rpe: workingRpe },
+        { weight: target.weight, reps: target.reps, rpe: 10, notes: "AMRAP" },
       ];
       const sets = [...warmupSets, ...workingSets];
 
       return {
         name: ex.name,
+        shortName: ex.shortName || ex.name,
         category: ex.category,
         equipment: stats.equipment,
         isBodyweight: false,
@@ -371,15 +376,9 @@ export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
       };
     });
 
-    const gymLabel = gym === "work" ? "Work Gym" : "Home Gym";
-    const workoutNotes = `Session ${sessionNumber} - ${template.label} (${phase.label}, ${gymLabel})`;
-
-    const fitNotesWorkout = buildFitNotesWorkout({
-      notes: workoutNotes,
-      exercises: plannedExercises
-        .filter((e) => e.fitNotesEntry !== null)
-        .map((e) => e.fitNotesEntry),
-    });
+    const summaryParts = plannedExercises
+      .filter((e) => !e.isBodyweight && !e.missingData)
+      .map((e) => `${e.shortName} ${e.targetWeight}x${e.subMaxReps},${e.subMaxReps},${e.amrapTargetReps}+`);
 
     return {
       sessionNumber,
@@ -387,8 +386,32 @@ export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
       workoutLabel: template.label,
       phaseLabel: phase.label,
       gymLabel,
-      notes: workoutNotes,
       exercises: plannedExercises,
+      condensedLine: `${sessionNumber}${workoutId}: ${summaryParts.join(" | ")}`,
+    };
+  });
+
+  // Second pass: attach full condensed block notes with current session marked
+  return draftedSessions.map((session) => {
+    const noteLines = [
+      `Block (${gymLabel}):`,
+      ...draftedSessions.map((other) => {
+        const prefix = other.sessionNumber === session.sessionNumber ? "> " : "  ";
+        return `${prefix}${other.condensedLine}`;
+      }),
+    ];
+    const workoutNotes = noteLines.join("\n");
+
+    const fitNotesWorkout = buildFitNotesWorkout({
+      notes: workoutNotes,
+      exercises: session.exercises
+        .filter((e) => e.fitNotesEntry !== null)
+        .map((e) => e.fitNotesEntry),
+    });
+
+    return {
+      ...session,
+      notes: workoutNotes,
       fitNotesWorkout,
     };
   });

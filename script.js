@@ -4,7 +4,7 @@ import {
   getRecentBestSessions,
   calculateTrainingMax,
 } from "./calculator.js?v=3";
-import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=10";
+import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=13";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
