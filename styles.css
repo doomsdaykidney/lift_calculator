@@ -8,6 +8,16 @@
   --accent-text: #ffffff;
   --accent-soft: #eff6ff;
   --danger: #dc2626;
+  --home-bg: #f4f7f3;
+  --home-head: #e6eee4;
+  --home-border: #cedcc9;
+  --home-label: #2f5d3a;
+  --home-btn: #356942;
+  --work-bg: #fdf5f7;
+  --work-head: #f7e6eb;
+  --work-border: #e8cdd5;
+  --work-label: #a61c46;
+  --work-btn: #b52450;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -21,6 +31,16 @@
     --accent-text: #ffffff;
     --accent-soft: #1e3a5f;
     --danger: #f87171;
+    --home-bg: #18251c;
+    --home-head: #203226;
+    --home-border: #314b39;
+    --home-label: #86be94;
+    --home-btn: #3b7549;
+    --work-bg: #2a1a22;
+    --work-head: #38222c;
+    --work-border: #523240;
+    --work-label: #f08ca8;
+    --work-btn: #c4315d;
   }
 }
 
@@ -268,6 +288,14 @@ h3 {
   color: var(--muted);
 }
 
+.gym-column-label.gym-home {
+  color: var(--home-label);
+}
+
+.gym-column-label.gym-work {
+  color: var(--work-label);
+}
+
 .workout-exercises {
   display: flex;
   flex-direction: column;
@@ -337,6 +365,34 @@ h3 {
   background-color: var(--bg);
 }
 
+.set-table.gym-home {
+  background-color: var(--home-bg);
+  border-color: var(--home-border);
+}
+
+.set-table.gym-home th {
+  background-color: var(--home-head);
+  border-bottom-color: var(--home-border);
+}
+
+.set-table.gym-home td {
+  border-bottom-color: var(--home-border);
+}
+
+.set-table.gym-work {
+  background-color: var(--work-bg);
+  border-color: var(--work-border);
+}
+
+.set-table.gym-work th {
+  background-color: var(--work-head);
+  border-bottom-color: var(--work-border);
+}
+
+.set-table.gym-work td {
+  border-bottom-color: var(--work-border);
+}
+
 .set-table tr.warmup-row td {
   color: var(--muted);
 }
@@ -353,7 +409,7 @@ h3 {
   padding: 0.6rem 1rem;
   border: none;
   border-radius: 8px;
-  background-color: var(--accent);
+  background-color: var(--home-btn);
   color: var(--accent-text);
   font-size: 0.95rem;
   font-weight: 600;
@@ -361,9 +417,9 @@ h3 {
 }
 
 .copy-button-secondary {
-  background-color: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
+  background-color: var(--work-btn);
+  color: var(--accent-text);
+  border: none;
 }
 
 .copy-button.copied {

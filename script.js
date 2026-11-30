@@ -281,9 +281,9 @@ function createCopyButton(label, jsonString, extraClass = "") {
   return btn;
 }
 
-function buildSetTable(exercise) {
+function buildSetTable(exercise, gymClass) {
   const table = document.createElement("table");
-  table.className = "set-table";
+  table.className = `set-table ${gymClass}`;
   table.innerHTML = `
     <thead>
       <tr>
@@ -351,8 +351,8 @@ function renderTrainingBlock() {
     const gymColumnsHeader = document.createElement("div");
     gymColumnsHeader.className = "gym-columns-header";
     gymColumnsHeader.innerHTML = `
-      <span class="gym-column-label">Home</span>
-      <span class="gym-column-label">Work</span>
+      <span class="gym-column-label gym-home">Home</span>
+      <span class="gym-column-label gym-work">Work</span>
     `;
 
     const exercisesWrap = document.createElement("div");
@@ -393,7 +393,10 @@ function renderTrainingBlock() {
         } else {
           const pair = document.createElement("div");
           pair.className = "gym-tables-pair";
-          pair.append(buildSetTable(homeEx), buildSetTable(workEx));
+          pair.append(
+            buildSetTable(homeEx, "gym-home"),
+            buildSetTable(workEx, "gym-work")
+          );
           block.appendChild(pair);
         }
       }
