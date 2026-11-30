@@ -418,8 +418,8 @@ function renderTrainingBlock() {
     const actions = document.createElement("div");
     actions.className = "copy-actions";
     actions.append(
-      createCopyButton("Copy Home JSON", homeJson),
-      createCopyButton("Copy Work JSON", workJson, "copy-button-secondary")
+      createCopyButton("Copy Home", homeJson),
+      createCopyButton("Copy Work", workJson, "copy-button-secondary")
     );
 
     card.append(header, gymColumnsHeader, exercisesWrap, actions);

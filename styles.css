@@ -236,7 +236,7 @@ h3 {
 
 .data-table th,
 .data-table td {
-  text-align: left;
+  text-align: center;
   padding: 0.5rem 0.45rem;
   border-bottom: 1px solid var(--border);
 }
@@ -357,6 +357,7 @@ h3 {
 
 .set-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   background-color: var(--surface);
   border: 1px solid var(--border);
@@ -368,7 +369,7 @@ h3 {
 
 .set-table th,
 .set-table td {
-  text-align: left;
+  text-align: center;
   padding: 0.35rem 0.55rem;
   border-bottom: 1px solid var(--border);
 }
@@ -537,4 +538,72 @@ h3 {
   padding: 0.1rem 0.3rem;
   border-radius: 4px;
   background-color: var(--bg);
+}
+
+/* Tighter spacing on mobile screens */
+@media (max-width: 600px) {
+  .container {
+    padding: 0.9rem 0.5rem 2rem;
+  }
+
+  .header {
+    margin-bottom: 0.9rem;
+  }
+
+  h1 {
+    font-size: 1.45rem;
+  }
+
+  h2 {
+    margin-bottom: 0.5rem;
+    font-size: 1.05rem;
+  }
+
+  .hint {
+    margin-bottom: 0.65rem;
+  }
+
+  .card {
+    padding: 0.85rem 0.7rem;
+    margin-bottom: 0.75rem;
+    border-radius: 10px;
+  }
+
+  .summary-exercises,
+  .block-sessions {
+    gap: 0.7rem;
+  }
+
+  .summary-card,
+  .workout-card {
+    padding: 0.7rem 0.6rem;
+  }
+
+  .summary-card-header,
+  .workout-card-header {
+    margin-bottom: 0.55rem;
+  }
+
+  .gym-columns-header,
+  .gym-tables-pair,
+  .copy-actions {
+    gap: 0.5rem;
+  }
+
+  .workout-exercises {
+    gap: 0.65rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.4rem 0.25rem;
+    font-size: 0.85rem;
+  }
+
+  .set-table th,
+  .set-table td {
+    padding: 0.3rem 0.35rem;
+    font-size: 0.84rem;
+  }
 }
