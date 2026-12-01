@@ -354,7 +354,7 @@ export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
       const workingSets = [
         { weight: target.weight, reps: subMaxReps, rpe: workingRpe },
         { weight: target.weight, reps: subMaxReps, rpe: workingRpe },
-        { weight: target.weight, reps: target.reps, rpe: 10, notes: "AMRAP" },
+        { weight: target.weight, reps: target.reps, rpe: 10 },
       ];
       const sets = [...warmupSets, ...workingSets];
 

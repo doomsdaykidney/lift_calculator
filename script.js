@@ -4,7 +4,7 @@ import {
   getRecentBestSessions,
   calculateTrainingMax,
 } from "./calculator.js?v=3";
-import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=21";
+import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=22";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
@@ -313,7 +313,7 @@ function buildSetTable(exercise, gymClass) {
     tdWeight.textContent = `${set.weight}`;
 
     const tdReps = document.createElement("td");
-    tdReps.textContent = set.notes === "AMRAP" ? `${set.reps}+` : `${set.reps}`;
+    tdReps.textContent = set.rpe === 10 ? `${set.reps}+` : `${set.reps}`;
 
     tr.append(tdWeight, tdReps);
     tbody.appendChild(tr);
