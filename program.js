@@ -89,6 +89,7 @@ export function generateWarmupSets({
   let pcts = phase.warmupPcts || [];
   const isDeadlift = exerciseName === "Deadlift" && workingWeight > DEADLIFT_FIRST_LOAD_KG;
   const isOverheadPress = exerciseName === "Overhead Press";
+  const isBenchPress = exerciseName === "Flat Barbell Bench Press";
 
   if (isDeadlift) {
     weights.push(DEADLIFT_FIRST_LOAD_KG);
@@ -96,6 +97,9 @@ export function generateWarmupSets({
   } else if (isOverheadPress && (phase.id === "medium" || phase.id === "heavy")) {
     // Overhead Press needs one fewer warmup set on medium and heavy sessions
     pcts = pcts.slice(1);
+  } else if (isBenchPress && pcts.length > 3) {
+    // Cap Bench Press at 3 loaded warmup sets (not including the empty 20 kg bar)
+    pcts = [0.5, 0.75, 0.9];
   }
 
   for (const pct of pcts) {
