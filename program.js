@@ -40,12 +40,72 @@ export const BLOCK_PHASES = Object.freeze([
 
 const EMPTY_BARBELL_KG = 20;
 const DEADLIFT_FIRST_LOAD_KG = 70;
+const OHP_MIN_WARMUP_GAP_KG = 5;
+const DEFAULT_MIN_WARMUP_GAP_PCT = 0.05;
 const WARMUP_ROUND_KG = 10;
 const MAX_WARMUP_REPS = 8;
 const MAX_WARMUP_RPE = 6; // Strictly below RPE 7
 
 function snapUp(value, step) {
   return Math.round(Math.ceil(value / step - 1e-9) * step * 100) / 100;
+}
+
+/**
+ * Find the easiest-to-load final warmup weight that satisfies:
+ * - midpoint <= cand <= maxWarmupWeight
+ * - (cand - prevW) <= prevPrevJump  and  (workingWeight - cand) <= (cand - prevW)
+ * - loadable on the gym's bar (multiple of step)
+ *
+ * Priority:
+ * 1. Multiple of 10 kg (ends in 0)
+ * 2. Matches workingWeight's last digit (workingWeight - 10*k, so final jump is +10 kg)
+ * 3. Multiple of 5 kg (ends in 5)
+ * 4. Fallback: smallest multiple of `step` at or above midpoint
+ */
+function pickNiceFinalWarmup({ prevW, workingWeight, maxWarmupWeight, prevPrevJump, step }) {
+  const midpoint = (prevW + workingWeight) / 2;
+  const upperBound = Math.min(maxWarmupWeight, prevW + prevPrevJump);
+
+  const isValidCandidate = (cand) => {
+    if (!Number.isFinite(cand)) return false;
+    if (cand < midpoint - 1e-9 || cand > upperBound + 1e-9) return false;
+    if (cand <= prevW + 1e-9 || cand >= workingWeight - 1e-9) return false;
+    // Must be loadable with this gym's increment
+    const steps = cand / step;
+    if (Math.abs(steps - Math.round(steps)) > 1e-6) return false;
+    const jumpPrev = Math.round((cand - prevW) * 100) / 100;
+    const jumpLast = Math.round((workingWeight - cand) * 100) / 100;
+    return jumpPrev <= prevPrevJump + 1e-9 && jumpLast <= jumpPrev + 1e-9;
+  };
+
+  // 1. Multiple of 10 kg
+  const cand10 = snapUp(midpoint, 10);
+  if (isValidCandidate(cand10)) {
+    return cand10;
+  }
+
+  // 2. Match workingWeight's trailing digit(s): workingWeight - 10 * k
+  const maxK = Math.floor((workingWeight - midpoint + 1e-9) / 10);
+  for (let k = maxK; k >= 1; k--) {
+    const candMatch = Math.round((workingWeight - k * 10) * 100) / 100;
+    if (isValidCandidate(candMatch)) {
+      return candMatch;
+    }
+  }
+
+  // 3. Multiple of 5 kg
+  const cand5 = snapUp(midpoint, 5);
+  if (isValidCandidate(cand5)) {
+    return cand5;
+  }
+
+  // 4. Fallback to gym bar increment
+  const candStep = snapUp(midpoint, step);
+  if (isValidCandidate(candStep)) {
+    return candStep;
+  }
+
+  return null;
 }
 
 function hasNonIncreasingJumps(sequence) {
@@ -91,11 +151,18 @@ export function generateWarmupSets({
   const isOverheadPress = exerciseName === "Overhead Press";
   const isBenchPress = exerciseName === "Flat Barbell Bench Press";
 
+  // Enforce minimum gap below working weight (5 kg for OHP, 5% for other lifts)
+  const maxWarmupWeight = isOverheadPress
+    ? Math.round((workingWeight - OHP_MIN_WARMUP_GAP_KG) * 100) / 100
+    : Math.round(workingWeight * (1 - DEFAULT_MIN_WARMUP_GAP_PCT) * 100) / 100;
+
   if (isDeadlift) {
-    weights.push(DEADLIFT_FIRST_LOAD_KG);
+    if (DEADLIFT_FIRST_LOAD_KG <= maxWarmupWeight + 1e-9) {
+      weights.push(DEADLIFT_FIRST_LOAD_KG);
+    }
     pcts = pcts.slice(1);
   } else if (isOverheadPress && (phase.id === "medium" || phase.id === "heavy")) {
-    // Overhead Press needs one fewer warmup set on medium and heavy sessions
+    // Overhead Press needs one fewer warmup set on middle and heavy sessions
     pcts = pcts.slice(1);
   } else if (isBenchPress && pcts.length > 3) {
     // Cap Bench Press at 3 loaded warmup sets (not including the empty 20 kg bar)
@@ -104,13 +171,14 @@ export function generateWarmupSets({
 
   for (const pct of pcts) {
     const rounded = Math.round((workingWeight * pct) / WARMUP_ROUND_KG) * WARMUP_ROUND_KG;
-    if (rounded > weights[weights.length - 1] && rounded < workingWeight) {
+    if (rounded > weights[weights.length - 1] && rounded <= maxWarmupWeight + 1e-9) {
       weights.push(rounded);
     }
   }
 
   // Protect 20 kg (and 70 kg for Deadlift) from being dropped or shifted
-  const minProtected = isDeadlift ? 2 : 1;
+  const minProtected =
+    isDeadlift && weights.length >= 2 && weights[1] === DEADLIFT_FIRST_LOAD_KG ? 2 : 1;
 
   for (let iter = 0; iter < 20; iter++) {
     const seq = [...weights, workingWeight];
@@ -138,27 +206,21 @@ export function generateWarmupSets({
     if (badIdx === diffs.length - 2 && weights.length > minProtected) {
       const prevW = weights[weights.length - 2];
       const prevPrevJump = badIdx > 0 ? diffs[badIdx - 1] : Infinity;
-      const midpoint = (prevW + workingWeight) / 2;
 
-      // Prefer a 10 kg multiple if it satisfies non-increasing jumps
-      const cand10 = snapUp(midpoint, WARMUP_ROUND_KG);
-      const jump10Prev = Math.round((cand10 - prevW) * 100) / 100;
-      const jump10Last = Math.round((workingWeight - cand10) * 100) / 100;
-      if (cand10 < workingWeight && jump10Prev <= prevPrevJump + 1e-9 && jump10Last <= jump10Prev + 1e-9) {
-        weights[weights.length - 1] = cand10;
+      const niceCand = pickNiceFinalWarmup({
+        prevW,
+        workingWeight,
+        maxWarmupWeight,
+        prevPrevJump,
+        step,
+      });
+
+      if (niceCand !== null) {
+        weights[weights.length - 1] = niceCand;
         continue;
       }
 
-      // Otherwise allow the final warmup to snap to the gym's bar increment
-      const candStep = snapUp(midpoint, step);
-      const jumpStepPrev = Math.round((candStep - prevW) * 100) / 100;
-      const jumpStepLast = Math.round((workingWeight - candStep) * 100) / 100;
-      if (candStep < workingWeight && jumpStepPrev <= prevPrevJump + 1e-9 && jumpStepLast <= jumpStepPrev + 1e-9) {
-        weights[weights.length - 1] = candStep;
-        continue;
-      }
-
-      // If neither fits under prevPrevJump, drop the second-to-last (or last) unprotected warmup
+      // If nothing fits under prevPrevJump, drop the second-to-last (or last) unprotected warmup
       const dropIdx = weights.length - 2 >= minProtected ? weights.length - 2 : weights.length - 1;
       weights.splice(dropIdx, 1);
       continue;
@@ -169,8 +231,9 @@ export function generateWarmupSets({
     if (p >= minProtected) {
       const cand = weights[p] + WARMUP_ROUND_KG;
       const nextW = seq[p + 1];
+      const upper = p === weights.length - 1 ? maxWarmupWeight : nextW - 1e-9;
       const prevJump = badIdx > 0 ? diffs[badIdx - 1] : Infinity;
-      if (cand < nextW && cand - weights[p - 1] <= prevJump + 1e-9) {
+      if (cand <= upper + 1e-9 && cand - weights[p - 1] <= prevJump + 1e-9) {
         weights[p] = cand;
       } else {
         weights.splice(p, 1);
