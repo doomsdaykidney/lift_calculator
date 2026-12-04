@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827">
-  <title>1RM Lift Calculator</title>
-  <link rel="stylesheet" href="styles.css?v=19">
+  <title>Lift Calculator</title>
+  <link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
   <main class="container">
     <header class="header">
       <div class="header-row">
-        <h1>1RM Lift Calculator</h1>
+        <h1>Lift Calculator</h1>
         <button id="help-open-btn" type="button" class="help-button" aria-haspopup="dialog">How it works</button>
       </div>
       <p class="subtitle">Generate your next FitNotes training block from previous lifts.</p>
     </header>
 
     <section class="card" aria-labelledby="upload-heading">
-      <h2 id="upload-heading">1. FitNotes CSV Export</h2>
+      <h2 id="upload-heading">FitNotes CSV Export</h2>
       <label class="file-label" for="csv-file">
         <span class="file-button">Choose FitNotes CSV</span>
         <input id="csv-file" type="file" accept=".csv,text/csv">
@@ -29,13 +29,13 @@
     </section>
 
     <section id="summary-section" class="card hidden" aria-labelledby="summary-heading">
-      <h2 id="summary-heading">2. Recent Summary</h2>
+      <h2 id="summary-heading">Recent Summary</h2>
       <p class="hint">Select which recent sessions to include in each lift's Training Max.</p>
       <div id="summary-exercises" class="summary-exercises"></div>
     </section>
 
     <section id="block-section" class="card hidden" aria-labelledby="block-heading">
-      <h2 id="block-heading">3. Next Training Block (ABABAB)</h2>
+      <h2 id="block-heading">Next Training Block (ABABAB)</h2>
       <p class="hint">Copy a session to import into FitNotes.</p>
       <div id="block-sessions" class="block-sessions"></div>
     </section>
@@ -76,6 +76,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="script.js?v=22"></script>
+  <script type="module" src="script.js?v=24"></script>
 </body>
 </html>

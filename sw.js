@@ -1,18 +1,18 @@
 /**
- * Offline Service Worker for 1RM Lift Calculator
+ * Offline Service Worker for Lift Calculator
  * Uses network-first with cache fallback so updates load immediately when online
  * while keeping the full app usable offline in the gym.
  */
 
-const CACHE_NAME = "lift-calculator-v22";
+const CACHE_NAME = "lift-calculator-v25";
 const APP_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=19",
-  "./script.js?v=22",
+  "./styles.css?v=25",
+  "./script.js?v=24",
   "./parser.js?v=3",
   "./calculator.js?v=3",
-  "./program.js?v=22",
+  "./program.js?v=24",
   "./fitnotes.js?v=3",
 ];
 

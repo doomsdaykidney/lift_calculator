@@ -4,7 +4,7 @@ import {
   getRecentBestSessions,
   calculateTrainingMax,
 } from "./calculator.js?v=3";
-import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=22";
+import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=24";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
@@ -347,13 +347,9 @@ function renderTrainingBlock() {
 
     const title = document.createElement("h3");
     title.className = "workout-title";
-    title.textContent = `Session ${homeSession.sessionNumber} · ${homeSession.workoutLabel}`;
+    title.textContent = homeSession.title;
 
-    const badge = document.createElement("span");
-    badge.className = "badge";
-    badge.textContent = homeSession.phaseLabel;
-
-    header.append(title, badge);
+    header.append(title);
 
     const exercisesWrap = document.createElement("div");
     exercisesWrap.className = "workout-exercises";

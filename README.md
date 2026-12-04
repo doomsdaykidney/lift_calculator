@@ -1,4 +1,4 @@
-# 1RM Lift Calculator
+# Lift Calculator
 
 A web app to calculate estimated one-rep max (1RM) lifts for various exercises based on previous lift inputs.
 

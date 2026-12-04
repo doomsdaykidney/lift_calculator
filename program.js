@@ -197,6 +197,7 @@ export const WORKOUT_TEMPLATES = Object.freeze({
   A: {
     id: "A",
     label: "Workout A",
+    displayName: "Bench & Deadlift",
     exercises: [
       { name: "Pull Up", category: "Back", bodyweightReps: 15 },
       { name: "Flat Barbell Bench Press", shortName: "BP", category: "Chest" },
@@ -206,6 +207,7 @@ export const WORKOUT_TEMPLATES = Object.freeze({
   B: {
     id: "B",
     label: "Workout B",
+    displayName: "OHP & Squat",
     exercises: [
       { name: "Pull Up", category: "Back", bodyweightReps: 15 },
       { name: "Overhead Press", shortName: "OHP", category: "Shoulders" },
@@ -389,6 +391,7 @@ export function generateTrainingBlock(liftsMap, { gym = "home" } = {}) {
       workoutId,
       workoutLabel: template.label,
       phaseLabel: phase.label,
+      title: `${template.displayName} - ${phase.label} Day`,
       gymLabel,
       exercises: plannedExercises,
       condensedLine: `${sessionNumber}${workoutId}: ${summaryParts.join(" | ")}`,
