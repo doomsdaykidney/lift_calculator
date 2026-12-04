@@ -6,7 +6,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827">
   <title>Lift Calculator</title>
-  <link rel="stylesheet" href="styles.css?v=43">
+  <link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
   <main class="container">
@@ -92,9 +92,17 @@
         </span>
         <input id="option-show-graphs" type="checkbox" class="option-checkbox">
       </label>
+
+      <label class="option-row" for="option-include-rows">
+        <span class="option-text">
+          <strong>Include Barbell Rows</strong>
+          <span class="option-desc">Adds Barbell Row after Deadlifts and reduces Deadlifts to 1 AMRAP working set.</span>
+        </span>
+        <input id="option-include-rows" type="checkbox" class="option-checkbox">
+      </label>
     </div>
   </dialog>
 
-  <script type="module" src="script.js?v=47"></script>
+  <script type="module" src="script.js?v=49"></script>
 </body>
 </html>

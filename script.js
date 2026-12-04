@@ -5,7 +5,7 @@ import {
   getRecentHistoryWindow,
   calculateTrainingMax,
 } from "./calculator.js?v=44";
-import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=27";
+import { MAIN_LIFTS, ALL_TRACKED_LIFTS, generateTrainingBlock } from "./program.js?v=48";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
@@ -21,6 +21,7 @@ const optionsOpenBtn = document.getElementById("options-open-btn");
 const optionsCloseBtn = document.getElementById("options-close-btn");
 const optionsDialog = document.getElementById("options-dialog");
 const optionShowGraphs = document.getElementById("option-show-graphs");
+const optionIncludeRows = document.getElementById("option-include-rows");
 
 const STORAGE_KEY = "lift_calculator_state_v1";
 const OPTIONS_STORAGE_KEY = "lift_calculator_options_v1";
@@ -28,12 +29,19 @@ const DEFAULT_RECENT_SELECTED = 3;
 const RECENT_DISPLAY_LIMIT = 5;
 const CHART_WINDOW_DAYS = 90;
 
+const SUMMARY_DISPLAY_NAMES = Object.freeze({
+  "Barbell Squat": "Squat",
+  "Flat Barbell Bench Press": "Bench",
+  "Overhead Press": "OHP",
+});
+
 const state = {
   // Map<exerciseName, { equipment, recentSessions, historySessions, selectedDates: Set<string> }>
   lifts: new Map(),
   meta: null,
   options: {
     showGraphs: false,
+    includeRows: false,
   },
 };
 
@@ -96,10 +104,14 @@ function loadSavedOptions() {
     if (parsed && typeof parsed.showGraphs === "boolean") {
       state.options.showGraphs = parsed.showGraphs;
     }
+    if (parsed && typeof parsed.includeRows === "boolean") {
+      state.options.includeRows = parsed.includeRows;
+    }
   } catch {
     // Ignore storage errors
   }
   optionShowGraphs.checked = state.options.showGraphs;
+  optionIncludeRows.checked = state.options.includeRows;
 }
 
 function saveState() {
@@ -206,7 +218,7 @@ function buildLiftsFromParsed(exercisesMap) {
     }
   }
 
-  for (const name of MAIN_LIFTS) {
+  for (const name of ALL_TRACKED_LIFTS) {
     const data = exercisesMap.get(name);
     if (!data) {
       continue;
@@ -667,7 +679,9 @@ function renderRecentSummary() {
   clearDataBtn.classList.remove("hidden");
   summaryExercisesContainer.innerHTML = "";
 
-  for (const name of MAIN_LIFTS) {
+  const activeLifts = state.options.includeRows ? ALL_TRACKED_LIFTS : MAIN_LIFTS;
+
+  for (const name of activeLifts) {
     const lift = state.lifts.get(name);
     const card = document.createElement("article");
     card.className = "summary-card";
@@ -679,7 +693,7 @@ function renderRecentSummary() {
     titleGroup.className = "summary-title-group";
 
     const title = document.createElement("h3");
-    title.textContent = name;
+    title.textContent = SUMMARY_DISPLAY_NAMES[name] || name;
     titleGroup.appendChild(title);
 
     if (!lift || lift.recentSessions.length === 0) {
@@ -861,8 +875,9 @@ function renderTrainingBlock() {
     return;
   }
 
-  const homeSessions = generateTrainingBlock(state.lifts, { gym: "home" });
-  const workSessions = generateTrainingBlock(state.lifts, { gym: "work" });
+  const blockOptions = { includeRows: state.options.includeRows };
+  const homeSessions = generateTrainingBlock(state.lifts, { ...blockOptions, gym: "home" });
+  const workSessions = generateTrainingBlock(state.lifts, { ...blockOptions, gym: "work" });
 
   blockSection.classList.remove("hidden");
   blockSessionsContainer.innerHTML = "";
@@ -1007,6 +1022,13 @@ optionShowGraphs.addEventListener("change", () => {
   state.options.showGraphs = optionShowGraphs.checked;
   saveOptions();
   renderRecentSummary();
+});
+
+optionIncludeRows.addEventListener("change", () => {
+  state.options.includeRows = optionIncludeRows.checked;
+  saveOptions();
+  renderRecentSummary();
+  renderTrainingBlock();
 });
 
 loadSavedOptions();
