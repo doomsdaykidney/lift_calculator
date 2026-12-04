@@ -6,7 +6,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827">
   <title>Lift Calculator</title>
-  <link rel="stylesheet" href="styles.css?v=28">
+  <link rel="stylesheet" href="styles.css?v=43">
 </head>
 <body>
   <main class="container">
@@ -85,10 +85,16 @@
       <button id="options-close-btn" type="button" class="help-close-button" aria-label="Close">×</button>
     </div>
     <div class="help-dialog-body">
-      <p class="hint">Training regime options will appear here.</p>
+      <label class="option-row" for="option-show-graphs">
+        <span class="option-text">
+          <strong>3-Month Progress Graphs</strong>
+          <span class="option-desc">Show an estimated 1RM chart for each lift in Recent Summary.</span>
+        </span>
+        <input id="option-show-graphs" type="checkbox" class="option-checkbox">
+      </label>
     </div>
   </dialog>
 
-  <script type="module" src="script.js?v=28"></script>
+  <script type="module" src="script.js?v=47"></script>
 </body>
 </html>

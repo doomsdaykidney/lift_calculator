@@ -220,6 +220,68 @@ export function getRecentBestSessions(exerciseData, limit = 5) {
 }
 
 /**
+ * Get all valid daily best sessions (chronological, oldest first) within the
+ * last `days` days relative to `referenceDate`, plus up to `leadInCount`
+ * preceding sessions so moving averages and anomaly detection have warm history
+ * at the left edge of the chart.
+ *
+ * @param {Object} exerciseData - Entry from parser.groupByExercise()
+ * @param {number} [days=90]
+ * @param {string} [referenceDate] - YYYY-MM-DD
+ * @param {number} [leadInCount=8]
+ * @returns {Array<{ date: string, weightKg: number, reps: number, estimated1RM: number }>}
+ */
+export function getRecentHistoryWindow(
+  exerciseData,
+  days = 90,
+  referenceDate = null,
+  leadInCount = 8
+) {
+  if (!exerciseData || !Array.isArray(exerciseData.sessions) || exerciseData.sessions.length === 0) {
+    return [];
+  }
+
+  const refStr = referenceDate || exerciseData.latestDate || exerciseData.sessions[0].date;
+  const refMs = Date.parse(`${refStr}T00:00:00Z`);
+  const cutoffMs = Number.isFinite(refMs) ? refMs - days * 86400000 : -Infinity;
+
+  const points = [];
+  let leadInCollected = 0;
+
+  for (const session of exerciseData.sessions) {
+    const sessionMs = Date.parse(`${session.date}T00:00:00Z`);
+    const isBeforeWindow = Number.isFinite(sessionMs) && sessionMs < cutoffMs;
+    if (isBeforeWindow && leadInCollected >= leadInCount) {
+      break; // sessions are sorted newest-first
+    }
+
+    let best1RM = -Infinity;
+    let bestSet = null;
+    for (const set of session.sets) {
+      const est = estimateOneRepMaxRaw(set.weightKg, set.reps);
+      if (est !== null && est > best1RM) {
+        best1RM = est;
+        bestSet = set;
+      }
+    }
+
+    if (bestSet !== null) {
+      points.push({
+        date: session.date,
+        weightKg: bestSet.weightKg,
+        reps: bestSet.reps,
+        estimated1RM: Math.round(best1RM * 100) / 100,
+      });
+      if (isBeforeWindow) {
+        leadInCollected++;
+      }
+    }
+  }
+
+  return points.reverse(); // chronological (oldest -> newest)
+}
+
+/**
  * Calculate Training Max as the average of the selected sessions' estimated 1RMs.
  *
  * @param {Array<{ date: string, estimated1RM: number }>} sessions

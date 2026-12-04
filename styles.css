@@ -209,6 +209,15 @@ h3 {
   margin-bottom: 0.75rem;
 }
 
+.summary-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
 .summary-title-group {
   display: flex;
   align-items: center;
@@ -521,6 +530,175 @@ h3 {
   padding: 0.1rem 0.3rem;
   border-radius: 4px;
   background-color: var(--bg);
+}
+
+/* Options modal controls */
+.option-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 48px;
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+.option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.option-desc {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.option-checkbox {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+
+/* 3-month progress chart in Recent Summary */
+.lift-chart-wrap {
+  position: relative;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.35rem 0.4rem 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--surface);
+}
+
+.chart-header {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-bottom: 0.2rem;
+}
+
+.trend-badge {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+
+.trend-badge.trend-up {
+  color: var(--home-label);
+  background-color: var(--home-head);
+}
+
+.trend-badge.trend-down {
+  color: var(--work-label);
+  background-color: var(--work-head);
+}
+
+.trend-badge.trend-neutral {
+  color: var(--muted);
+  background-color: var(--bg);
+}
+
+.lift-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-axis {
+  stroke: var(--border);
+  stroke-width: 1.25;
+}
+
+.chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.chart-grid-minor {
+  stroke: var(--border);
+  stroke-width: 0.75;
+  opacity: 0.55;
+}
+
+.chart-outlier-marker {
+  fill: var(--muted);
+}
+
+.chart-tm-marker {
+  fill: var(--muted);
+  opacity: 0.85;
+}
+
+.chart-trend-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-trend-line.trend-up {
+  stroke: var(--home-label);
+}
+
+.chart-trend-line.trend-down {
+  stroke: var(--work-label);
+}
+
+.chart-trend-line.trend-neutral {
+  stroke: var(--muted);
+}
+
+.chart-dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.chart-dot.selected {
+  fill: var(--accent);
+}
+
+.chart-dot.anomaly {
+  stroke: var(--muted);
+  opacity: 0.45;
+}
+
+.chart-label {
+  fill: var(--muted);
+  font-size: 9.5px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.lift-chart {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chart-active-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 10;
+  padding: 0.35rem 0.55rem;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Tighter spacing on mobile screens */

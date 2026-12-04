@@ -2,8 +2,9 @@ import { parseFitNotesCsv, groupByExercise } from "./parser.js?v=3";
 import {
   inferEquipmentType,
   getRecentBestSessions,
+  getRecentHistoryWindow,
   calculateTrainingMax,
-} from "./calculator.js?v=3";
+} from "./calculator.js?v=44";
 import { MAIN_LIFTS, generateTrainingBlock } from "./program.js?v=27";
 
 const csvFileInput = document.getElementById("csv-file");
@@ -19,16 +20,35 @@ const helpDialog = document.getElementById("help-dialog");
 const optionsOpenBtn = document.getElementById("options-open-btn");
 const optionsCloseBtn = document.getElementById("options-close-btn");
 const optionsDialog = document.getElementById("options-dialog");
+const optionShowGraphs = document.getElementById("option-show-graphs");
 
 const STORAGE_KEY = "lift_calculator_state_v1";
+const OPTIONS_STORAGE_KEY = "lift_calculator_options_v1";
 const DEFAULT_RECENT_SELECTED = 3;
 const RECENT_DISPLAY_LIMIT = 5;
+const CHART_WINDOW_DAYS = 90;
 
 const state = {
-  // Map<exerciseName, { equipment, recentSessions, selectedDates: Set<string> }>
+  // Map<exerciseName, { equipment, recentSessions, historySessions, selectedDates: Set<string> }>
   lifts: new Map(),
   meta: null,
+  options: {
+    showGraphs: false,
+  },
 };
+
+let activeChartDismiss = null;
+
+function dismissActiveChartTooltip() {
+  if (activeChartDismiss) {
+    const fn = activeChartDismiss;
+    activeChartDismiss = null;
+    fn();
+  }
+}
+
+window.addEventListener("scroll", dismissActiveChartTooltip, { passive: true });
+document.addEventListener("click", dismissActiveChartTooltip);
 
 function formatNum(value, decimals = 2) {
   return Number(value).toFixed(decimals);
@@ -58,6 +78,30 @@ function formatTimestamp(isoTimestamp) {
   return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function saveOptions() {
+  try {
+    localStorage.setItem(OPTIONS_STORAGE_KEY, JSON.stringify(state.options));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadSavedOptions() {
+  try {
+    const raw = localStorage.getItem(OPTIONS_STORAGE_KEY);
+    if (!raw) {
+      return;
+    }
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.showGraphs === "boolean") {
+      state.options.showGraphs = parsed.showGraphs;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  optionShowGraphs.checked = state.options.showGraphs;
+}
+
 function saveState() {
   try {
     const liftsObj = {};
@@ -70,6 +114,12 @@ function saveState() {
             weightKg: s.bestSet.weightKg,
             reps: s.bestSet.reps,
           },
+          estimated1RM: s.estimated1RM,
+        })),
+        historySessions: (lift.historySessions || []).map((s) => ({
+          date: s.date,
+          weightKg: s.weightKg ?? null,
+          reps: s.reps ?? null,
           estimated1RM: s.estimated1RM,
         })),
         selectedDates: Array.from(lift.selectedDates),
@@ -102,9 +152,22 @@ function loadSavedState() {
 
     state.lifts.clear();
     for (const [name, lift] of Object.entries(parsed.lifts)) {
+      const recentSessions = Array.isArray(lift.recentSessions) ? lift.recentSessions : [];
+      const historySessions = Array.isArray(lift.historySessions)
+        ? lift.historySessions
+        : recentSessions
+            .map((s) => ({
+              date: s.date,
+              weightKg: s.bestSet?.weightKg ?? null,
+              reps: s.bestSet?.reps ?? null,
+              estimated1RM: s.estimated1RM,
+            }))
+            .reverse();
+
       state.lifts.set(name, {
         equipment: lift.equipment === "dumbbell" ? "dumbbell" : "barbell",
-        recentSessions: Array.isArray(lift.recentSessions) ? lift.recentSessions : [],
+        recentSessions,
+        historySessions,
         selectedDates: new Set(Array.isArray(lift.selectedDates) ? lift.selectedDates : []),
       });
     }
@@ -135,21 +198,463 @@ function clearSavedState() {
 function buildLiftsFromParsed(exercisesMap) {
   state.lifts.clear();
 
+  // Anchor the 3-month chart window to the latest workout date in the CSV
+  let latestCsvDate = "";
+  for (const data of exercisesMap.values()) {
+    if (data.latestDate && data.latestDate > latestCsvDate) {
+      latestCsvDate = data.latestDate;
+    }
+  }
+
   for (const name of MAIN_LIFTS) {
     const data = exercisesMap.get(name);
     if (!data) {
       continue;
     }
     const recentSessions = getRecentBestSessions(data, RECENT_DISPLAY_LIMIT);
+    const historySessions = getRecentHistoryWindow(
+      data,
+      CHART_WINDOW_DAYS,
+      latestCsvDate || null
+    );
     const selectedDates = new Set(
       recentSessions.slice(0, DEFAULT_RECENT_SELECTED).map((s) => s.date)
     );
     state.lifts.set(name, {
       equipment: inferEquipmentType(data),
       recentSessions,
+      historySessions,
       selectedDates,
     });
   }
+}
+
+function median(nums) {
+  const sorted = [...nums].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[mid - 1] + sorted[mid]) / 2
+    : sorted[mid];
+}
+
+/**
+ * Compute a 5-point moving average trend line that ignores local anomalies
+ * (points deviating by >12% from the median of adjacent sessions).
+ * Uses any lead-in points older than the 3-month window to warm up the
+ * moving average, then filters visible points/trend to the 3-month window.
+ */
+function computeTrendLine(points) {
+  const ANOMALY_THRESHOLD = 0.12;
+  const WINDOW_SIZE = 5;
+
+  const allTimes = points.map((p) => Date.parse(`${p.date}T00:00:00Z`));
+  const maxTime = allTimes.length > 0 ? Math.max(...allTimes) : 0;
+  const windowStartMs = maxTime - CHART_WINDOW_DAYS * 86400000;
+
+  const annotatedAll = points.map((p, i) => {
+    const neighbors = [];
+    for (let offset = -2; offset <= 2; offset++) {
+      if (offset === 0) continue;
+      const idx = i + offset;
+      if (idx >= 0 && idx < points.length) {
+        neighbors.push(points[idx].estimated1RM);
+      }
+    }
+
+    let isAnomaly = false;
+    if (neighbors.length >= 2) {
+      const med = median(neighbors);
+      if (med > 0 && Math.abs(p.estimated1RM - med) / med > ANOMALY_THRESHOLD) {
+        isAnomaly = true;
+      }
+    }
+
+    return { ...p, timeMs: allTimes[i], isAnomaly };
+  });
+
+  const clean = annotatedAll.filter((p) => !p.isAnomaly);
+  const allTrendPoints = [];
+
+  // Only emit true 5-point moving average values once 5 clean points exist
+  // (fall back to partial window only if the entire history has fewer than 5 clean points)
+  const minWindow = Math.min(WINDOW_SIZE, clean.length);
+  for (let i = minWindow - 1; i < clean.length; i++) {
+    const start = Math.max(0, i - WINDOW_SIZE + 1);
+    let sum = 0;
+    for (let j = start; j <= i; j++) {
+      sum += clean[j].estimated1RM;
+    }
+    allTrendPoints.push({
+      date: clean[i].date,
+      timeMs: clean[i].timeMs,
+      value: sum / (i - start + 1),
+    });
+  }
+
+  // Restrict visible dots & trend line to the 3-month window
+  const annotated = annotatedAll.filter((p) => p.timeMs >= windowStartMs);
+  const visibleTrendPoints = allTrendPoints.filter((tp) => tp.timeMs >= windowStartMs);
+
+  // If we have a trend point just before the 3-month cutoff, interpolate the value at the
+  // left Y-axis edge so the trend line enters smoothly from the axis rather than starting at the first dot
+  const trendPoints = [...visibleTrendPoints];
+  const lastBeforeWindow = [...allTrendPoints].reverse().find((tp) => tp.timeMs < windowStartMs);
+  if (lastBeforeWindow && visibleTrendPoints.length > 0 && visibleTrendPoints[0].timeMs > windowStartMs) {
+    const firstInWindow = visibleTrendPoints[0];
+    const t = (windowStartMs - lastBeforeWindow.timeMs) / (firstInWindow.timeMs - lastBeforeWindow.timeMs);
+    const interpolatedVal = lastBeforeWindow.value + t * (firstInWindow.value - lastBeforeWindow.value);
+    trendPoints.unshift({
+      date: new Date(windowStartMs).toISOString().slice(0, 10),
+      timeMs: windowStartMs,
+      value: interpolatedVal,
+    });
+  }
+
+  let direction = "neutral";
+  let deltaKg = 0;
+
+  if (allTrendPoints.length >= 2) {
+    const latest = allTrendPoints[allTrendPoints.length - 1].value;
+    const compareIdx = Math.max(0, allTrendPoints.length - 4);
+    const earlier = allTrendPoints[compareIdx].value;
+    deltaKg = latest - earlier;
+    const pctChange = earlier > 0 ? deltaKg / earlier : 0;
+
+    if (pctChange > 0.01) {
+      direction = "up";
+    } else if (pctChange < -0.01) {
+      direction = "down";
+    }
+  }
+
+  return { annotated, trendPoints, direction, deltaKg, minTime: windowStartMs, maxTime };
+}
+
+function createTrendBadge(direction) {
+  const trendBadge = document.createElement("span");
+  trendBadge.className = `trend-badge trend-${direction}`;
+  if (direction === "up") {
+    trendBadge.textContent = "↗ Trending up";
+  } else if (direction === "down") {
+    trendBadge.textContent = "↘ Trending down";
+  } else {
+    trendBadge.textContent = "→ Steady";
+  }
+  return trendBadge;
+}
+
+/**
+ * Build a lightweight inline SVG scatter + 5-point moving average trend chart
+ * over the 3-month history window, with a labeled dashed TM line and
+ * date-positioned outlier markers along the top/bottom edges.
+ */
+function buildProgressChart(points, selectedDates, trainingMax, trendData) {
+  const wrap = document.createElement("div");
+  wrap.className = "lift-chart-wrap";
+
+  if (!points || points.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No lifts in the last 3 months.";
+    wrap.appendChild(empty);
+    return wrap;
+  }
+
+  const { annotated, trendPoints, direction, minTime, maxTime } =
+    trendData || computeTrendLine(points);
+
+  if (annotated.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No lifts in the last 3 months.";
+    wrap.appendChild(empty);
+    return wrap;
+  }
+
+  const W = 320;
+  const H = 180;
+  const padL = 24;
+  const padR = 8;
+  const padT = 10;
+  const padB = 20;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const times = annotated.map((p) => p.timeMs);
+  const timeSpan = Math.max(86400000, maxTime - minTime);
+
+  // Scale Y-axis strictly from non-anomalous points (+ TM) so outliers never squash the chart
+  const nonAnomalous = annotated.filter((p) => !p.isAnomaly);
+  const scaleValues = (nonAnomalous.length > 0 ? nonAnomalous : annotated).map(
+    (p) => p.estimated1RM
+  );
+  if (trainingMax !== null) {
+    scaleValues.push(trainingMax);
+  }
+
+  const rawMin = Math.min(...scaleValues);
+  const rawMax = Math.max(...scaleValues);
+
+  // Snap upper and lower bounds tightly to 5 kg increments
+  const boundStep = 5;
+  let yMin = Math.floor((rawMin - 1) / boundStep) * boundStep;
+  let yMax = Math.ceil((rawMax + 1) / boundStep) * boundStep;
+
+  if (yMax - yMin < boundStep * 2) {
+    yMin -= boundStep;
+    yMax += boundStep;
+  }
+
+  const ySpan = Math.max(boundStep, yMax - yMin);
+
+  // Uniformly spaced round Y-axis labels (every 5 kg for compact spans, 10/20 kg for wider spans)
+  const labelStep = ySpan <= 25 ? 5 : ySpan <= 50 ? 10 : 20;
+  const yTicks = [];
+  const firstLabel = Math.ceil(yMin / labelStep) * labelStep;
+  for (let v = firstLabel; v <= yMax; v += labelStep) {
+    yTicks.push(v);
+  }
+
+  const xFor = (ms) => padL + ((ms - minTime) / timeSpan) * plotW;
+  const yFor = (val) => padT + plotH - ((val - yMin) / ySpan) * plotH;
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("class", "lift-chart");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Last 3 months estimated 1RM progress chart");
+
+  const addEl = (tag, attrs = {}, text = null) => {
+    const el = document.createElementNS(svgNS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, String(v));
+    }
+    if (text !== null) {
+      el.textContent = text;
+    }
+    svg.appendChild(el);
+    return el;
+  };
+
+  // Subtle Y-axis spine
+  addEl("line", { x1: padL, y1: padT, x2: padL, y2: padT + plotH, class: "chart-axis" });
+
+  // Vertical month-divider gridlines at 1/3 and 2/3 across the 3-month window
+  for (const frac of [1 / 3, 2 / 3]) {
+    const x = padL + plotW * frac;
+    addEl("line", {
+      x1: x.toFixed(1),
+      y1: padT,
+      x2: x.toFixed(1),
+      y2: padT + plotH,
+      class: "chart-grid-minor",
+    });
+  }
+
+  // Horizontal gridlines every 5 kg; label only the non-crowded yTicks
+  const labeledTicks = new Set(yTicks);
+  for (let val = yMin; val <= yMax; val += 5) {
+    const y = yFor(val);
+    const isLabeled = labeledTicks.has(val);
+    addEl("line", {
+      x1: padL,
+      y1: y,
+      x2: W - padR,
+      y2: y,
+      class: isLabeled ? "chart-grid" : "chart-grid-minor",
+    });
+    if (isLabeled) {
+      addEl(
+        "text",
+        { x: padL - 4, y: y + 3, "text-anchor": "end", class: "chart-label" },
+        `${Math.round(val)}`
+      );
+    }
+  }
+
+  // Clean X-axis label without individual dates
+  addEl(
+    "text",
+    { x: padL + plotW / 2, y: H - 5, "text-anchor": "middle", class: "chart-label" },
+    "Last 3 months"
+  );
+
+  // Subtle unlabelled Training Max indicator on the right-hand edge
+  if (trainingMax !== null) {
+    const yTm = yFor(trainingMax);
+    const rightEdge = W - padR;
+    const marker = addEl("polygon", {
+      points: `${rightEdge + 1},${yTm.toFixed(1)} ${rightEdge + 6},${(yTm - 3.2).toFixed(1)} ${rightEdge + 6},${(yTm + 3.2).toFixed(1)}`,
+      class: "chart-tm-marker",
+    });
+    const title = document.createElementNS(svgNS, "title");
+    title.textContent = `Training Max: ${formatNum(trainingMax, 2)} kg`;
+    marker.appendChild(title);
+  }
+
+  // 5-point anomaly-filtered moving average trend line
+  if (trendPoints.length > 1) {
+    const polyPoints = trendPoints
+      .map((tp) => {
+        const ms = Date.parse(`${tp.date}T00:00:00Z`);
+        return `${xFor(ms).toFixed(1)},${yFor(tp.value).toFixed(1)}`;
+      })
+      .join(" ");
+    addEl("polyline", {
+      points: polyPoints,
+      class: `chart-trend-line trend-${direction}`,
+    });
+  }
+
+  // Individual session scatter points; omit off-scale anomalies and mark their X position
+  const base = padT + plotH;
+  const interactivePoints = [];
+
+  for (let i = 0; i < annotated.length; i++) {
+    const p = annotated[i];
+    const x = xFor(times[i]);
+
+    if (p.isAnomaly && p.estimated1RM > yMax) {
+      const yMarker = padT - 5;
+      const tri = addEl("polygon", {
+        points: `${x.toFixed(1)},${padT - 8} ${(x - 3).toFixed(1)},${padT - 2} ${(x + 3).toFixed(1)},${padT - 2}`,
+        class: "chart-outlier-marker",
+      });
+      const title = document.createElementNS(svgNS, "title");
+      title.textContent = `${formatDate(p.date)}: ${formatNum(p.estimated1RM, 2)} kg (omitted high outlier)`;
+      tri.appendChild(title);
+      interactivePoints.push({ x, y: yMarker, point: p, omitted: "high" });
+      continue;
+    }
+
+    if (p.isAnomaly && p.estimated1RM < yMin) {
+      const yMarker = base + 5;
+      const tri = addEl("polygon", {
+        points: `${x.toFixed(1)},${base + 7} ${(x - 3).toFixed(1)},${base + 2} ${(x + 3).toFixed(1)},${base + 2}`,
+        class: "chart-outlier-marker",
+      });
+      const title = document.createElementNS(svgNS, "title");
+      title.textContent = `${formatDate(p.date)}: ${formatNum(p.estimated1RM, 2)} kg (omitted low outlier)`;
+      tri.appendChild(title);
+      interactivePoints.push({ x, y: yMarker, point: p, omitted: "low" });
+      continue;
+    }
+
+    const y = yFor(p.estimated1RM);
+    const isSel = selectedDates.has(p.date);
+    let dotClass = "chart-dot";
+    if (isSel) {
+      dotClass += " selected";
+    } else if (p.isAnomaly) {
+      dotClass += " anomaly";
+    }
+
+    const circle = addEl("circle", {
+      cx: x.toFixed(1),
+      cy: y.toFixed(1),
+      r: isSel ? 3.5 : p.isAnomaly ? 2.2 : 2.6,
+      class: dotClass,
+    });
+    const title = document.createElementNS(svgNS, "title");
+    const suffix = p.isAnomaly ? " (ignored outlier)" : "";
+    title.textContent = `${formatDate(p.date)}: ${formatNum(p.estimated1RM, 2)} kg${suffix}`;
+    circle.appendChild(title);
+    interactivePoints.push({ x, y, point: p, omitted: null });
+  }
+
+  // Highlight ring for the tapped/active point
+  const activeRing = addEl("circle", {
+    cx: 0,
+    cy: 0,
+    r: 6.5,
+    class: "chart-active-ring hidden",
+  });
+
+  // Floating popover tooltip (positioned absolutely so it never shifts page layout)
+  const tooltip = document.createElement("div");
+  tooltip.className = "chart-tooltip hidden";
+
+  let activeDate = null;
+
+  const hideTooltip = () => {
+    activeDate = null;
+    activeRing.classList.add("hidden");
+    tooltip.classList.add("hidden");
+  };
+
+  svg.addEventListener("click", (event) => {
+    event.stopPropagation();
+
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      return;
+    }
+    const clickX = ((event.clientX - rect.left) / rect.width) * W;
+    const clickY = ((event.clientY - rect.top) / rect.height) * H;
+
+    // Generous thumb hit radius (22 SVG units)
+    const maxDistSq = 22 * 22;
+    let nearest = null;
+    let bestDistSq = maxDistSq;
+
+    for (const item of interactivePoints) {
+      const dx = item.x - clickX;
+      const dy = item.y - clickY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        nearest = item;
+      }
+    }
+
+    if (!nearest || nearest.point.date === activeDate) {
+      dismissActiveChartTooltip();
+      hideTooltip();
+      return;
+    }
+
+    // Dismiss any tooltip open on another chart first
+    if (activeChartDismiss && activeChartDismiss !== hideTooltip) {
+      dismissActiveChartTooltip();
+    }
+    activeChartDismiss = hideTooltip;
+
+    activeDate = nearest.point.date;
+    activeRing.setAttribute("cx", nearest.x.toFixed(1));
+    activeRing.setAttribute("cy", nearest.y.toFixed(1));
+    activeRing.classList.remove("hidden");
+
+    const p = nearest.point;
+    const parts = [formatDate(p.date)];
+    if (p.weightKg !== null && p.weightKg !== undefined && p.reps) {
+      parts.push(`${p.weightKg} kg × ${p.reps}`);
+    }
+    parts.push(`1RM ${formatNum(p.estimated1RM, 1)} kg`);
+    if (p.isAnomaly) {
+      parts.push("outlier");
+    }
+
+    tooltip.textContent = parts.join(" · ");
+    tooltip.classList.remove("hidden");
+
+    // Position floating tooltip above (or below if near top) and clamp horizontally inside wrap
+    const wrapRect = wrap.getBoundingClientRect();
+    const ptX = (nearest.x / W) * rect.width + (rect.left - wrapRect.left);
+    const ptY = (nearest.y / H) * rect.height + (rect.top - wrapRect.top);
+    const tipW = tooltip.offsetWidth;
+    const tipH = tooltip.offsetHeight;
+
+    const clampedLeft = Math.max(6, Math.min(wrapRect.width - tipW - 6, ptX - tipW / 2));
+    const showBelow = ptY - tipH - 12 < 4;
+    const topPos = showBelow ? ptY + 12 : ptY - tipH - 12;
+
+    tooltip.style.left = `${Math.round(clampedLeft)}px`;
+    tooltip.style.top = `${Math.round(topPos)}px`;
+  });
+
+  wrap.append(svg, tooltip);
+  return wrap;
 }
 
 function renderRecentSummary() {
@@ -192,6 +697,19 @@ function renderRecentSummary() {
     eqBadge.textContent = lift.equipment === "dumbbell" ? "Dumbbell" : "Barbell";
     titleGroup.appendChild(eqBadge);
 
+    const headerTop = document.createElement("div");
+    headerTop.className = "summary-header-top";
+    headerTop.appendChild(titleGroup);
+
+    const trendData =
+      lift.historySessions && lift.historySessions.length > 0
+        ? computeTrendLine(lift.historySessions)
+        : null;
+
+    if (trendData) {
+      headerTop.appendChild(createTrendBadge(trendData.direction));
+    }
+
     const trainingMax = calculateTrainingMax(lift.recentSessions, lift.selectedDates);
 
     const tmEl = document.createElement("span");
@@ -199,7 +717,7 @@ function renderRecentSummary() {
     tmEl.textContent =
       trainingMax === null ? "TM: —" : `TM: ${formatNum(trainingMax, 2)} kg`;
 
-    header.append(titleGroup, tmEl);
+    header.append(headerTop, tmEl);
 
     const tableWrap = document.createElement("div");
     tableWrap.className = "table-wrap";
@@ -261,7 +779,18 @@ function renderRecentSummary() {
 
     table.appendChild(tbody);
     tableWrap.appendChild(table);
-    card.append(header, tableWrap);
+
+    if (state.options.showGraphs) {
+      const chart = buildProgressChart(
+        lift.historySessions,
+        lift.selectedDates,
+        trainingMax,
+        trendData
+      );
+      card.append(header, chart, tableWrap);
+    } else {
+      card.append(header, tableWrap);
+    }
     summaryExercisesContainer.appendChild(card);
   }
 }
@@ -473,6 +1002,14 @@ function bindDialog(dialog, openBtn, closeBtn) {
 
 bindDialog(helpDialog, helpOpenBtn, helpCloseBtn);
 bindDialog(optionsDialog, optionsOpenBtn, optionsCloseBtn);
+
+optionShowGraphs.addEventListener("change", () => {
+  state.options.showGraphs = optionShowGraphs.checked;
+  saveOptions();
+  renderRecentSummary();
+});
+
+loadSavedOptions();
 
 // Restore saved data on page load if available
 if (loadSavedState()) {

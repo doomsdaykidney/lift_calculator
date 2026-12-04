@@ -4,14 +4,14 @@
  * while keeping the full app usable offline in the gym.
  */
 
-const CACHE_NAME = "lift-calculator-v28";
+const CACHE_NAME = "lift-calculator-v47";
 const APP_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=28",
-  "./script.js?v=28",
+  "./styles.css?v=43",
+  "./script.js?v=47",
   "./parser.js?v=3",
-  "./calculator.js?v=3",
+  "./calculator.js?v=44",
   "./program.js?v=27",
   "./fitnotes.js?v=3",
 ];
