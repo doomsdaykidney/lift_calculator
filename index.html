@@ -6,14 +6,17 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827">
   <title>Lift Calculator</title>
-  <link rel="stylesheet" href="styles.css?v=25">
+  <link rel="stylesheet" href="styles.css?v=28">
 </head>
 <body>
   <main class="container">
     <header class="header">
       <div class="header-row">
         <h1>Lift Calculator</h1>
-        <button id="help-open-btn" type="button" class="help-button" aria-haspopup="dialog">How it works</button>
+        <div class="header-actions">
+          <button id="options-open-btn" type="button" class="help-button" aria-haspopup="dialog">Options</button>
+          <button id="help-open-btn" type="button" class="help-button" aria-haspopup="dialog">How it works</button>
+        </div>
       </div>
       <p class="subtitle">Generate your next FitNotes training block from previous lifts.</p>
     </header>
@@ -76,6 +79,16 @@
     </div>
   </dialog>
 
-  <script type="module" src="script.js?v=27"></script>
+  <dialog id="options-dialog" class="help-dialog" aria-labelledby="options-dialog-title">
+    <div class="help-dialog-header">
+      <h2 id="options-dialog-title">Options</h2>
+      <button id="options-close-btn" type="button" class="help-close-button" aria-label="Close">×</button>
+    </div>
+    <div class="help-dialog-body">
+      <p class="hint">Training regime options will appear here.</p>
+    </div>
+  </dialog>
+
+  <script type="module" src="script.js?v=28"></script>
 </body>
 </html>

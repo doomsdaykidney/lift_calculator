@@ -16,6 +16,9 @@ const blockSessionsContainer = document.getElementById("block-sessions");
 const helpOpenBtn = document.getElementById("help-open-btn");
 const helpCloseBtn = document.getElementById("help-close-btn");
 const helpDialog = document.getElementById("help-dialog");
+const optionsOpenBtn = document.getElementById("options-open-btn");
+const optionsCloseBtn = document.getElementById("options-close-btn");
+const optionsDialog = document.getElementById("options-dialog");
 
 const STORAGE_KEY = "lift_calculator_state_v1";
 const DEFAULT_RECENT_SELECTED = 3;
@@ -452,19 +455,24 @@ csvFileInput.addEventListener("change", async (event) => {
 
 clearDataBtn.addEventListener("click", clearSavedState);
 
-helpOpenBtn.addEventListener("click", () => {
-  helpDialog.showModal();
-});
+function bindDialog(dialog, openBtn, closeBtn) {
+  openBtn.addEventListener("click", () => {
+    dialog.showModal();
+  });
 
-helpCloseBtn.addEventListener("click", () => {
-  helpDialog.close();
-});
+  closeBtn.addEventListener("click", () => {
+    dialog.close();
+  });
 
-helpDialog.addEventListener("click", (event) => {
-  if (event.target === helpDialog) {
-    helpDialog.close();
-  }
-});
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) {
+      dialog.close();
+    }
+  });
+}
+
+bindDialog(helpDialog, helpOpenBtn, helpCloseBtn);
+bindDialog(optionsDialog, optionsOpenBtn, optionsCloseBtn);
 
 // Restore saved data on page load if available
 if (loadSavedState()) {
