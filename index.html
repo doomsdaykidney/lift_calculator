@@ -6,7 +6,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827">
   <title>Lift Calculator</title>
-  <link rel="stylesheet" href="styles.css?v=48">
+  <link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
   <main class="container">
@@ -38,7 +38,7 @@
     </section>
 
     <section id="block-section" class="card hidden" aria-labelledby="block-heading">
-      <h2 id="block-heading">Next Training Block (ABABAB)</h2>
+      <h2 id="block-heading">Next Training Block</h2>
       <p class="hint">Copy a session to import into FitNotes.</p>
       <div id="block-sessions" class="block-sessions"></div>
     </section>
@@ -55,7 +55,7 @@
         <ol>
           <li><strong>Export from FitNotes:</strong> In FitNotes on iOS, go to <em>Settings → Export CSV</em> and save the file to your iPhone's <strong>Files</strong> app.</li>
           <li><strong>Upload your CSV:</strong> Tap <strong>Choose FitNotes CSV</strong>. All parsing happens locally on your device—nothing is uploaded—and your summary is saved for offline use.</li>
-          <li><strong>Review Recent Summary:</strong> Check the last 5 best sets for Squat, Bench, Overhead Press, and Deadlift. The 3 most recent are ticked by default; untick any out-of-routine session (or tick an older one) to update your Training Maxes live.</li>
+          <li><strong>Review Recent Summary:</strong> Check the last 5 best sets for Squat, Bench, OHP, and Deadlift (plus Barbell Row when enabled in Options). The 3 most recent are ticked by default; untick any out-of-routine session (or tick an older one) to update your Training Maxes live.</li>
           <li><strong>Import into FitNotes:</strong> Tap <strong>Copy Home</strong> or <strong>Copy Work</strong> on a session, switch to an <em>empty</em> calendar day in FitNotes, tap <strong>(…) → Import Workout</strong>, paste, and tap <strong>Import</strong>.</li>
         </ol>
       </section>
@@ -64,7 +64,8 @@
         <h3>How It Works</h3>
         <ul>
           <li><strong>Estimated 1RM &amp; Training Max:</strong> Each set's 1RM is estimated with the Brzycki formula (<code>weight × 36 / (37 − reps)</code>). Each day's highest estimated 1RM is averaged across your ticked sessions to form your Training Max.</li>
-          <li><strong>ABABAB Training Block:</strong> Alternates <strong>Workout A</strong> (Pull Ups ×15, Bench Press, Deadlift) and <strong>Workout B</strong> (Pull Ups ×15, Overhead Press, Squat) across 3 phases:
+          <li><strong>Trends &amp; Progress Graphs:</strong> Each lift shows a recent trend badge based on a 5-point moving average (ignoring local outliers). Turn on <strong>3-Month Progress Graphs</strong> in <strong>Options</strong> to view the scatter plot, moving average, right-edge Training Max marker (◀), and off-scale outlier markers (▲/▼). Tap any point or marker to inspect its date, weight, reps, and estimated 1RM.</li>
+          <li><strong>6-Session Training Block:</strong> Alternates <strong>Bench &amp; Deadlift</strong> days (Pull Up ×15, Bench, Deadlift — plus Barbell Row when enabled) and <strong>OHP &amp; Squat</strong> days (Pull Up ×15, OHP, Squat) across 3 phases (choose the starting day in <strong>Options</strong>):
             <ul>
               <li><em>Sessions 1 &amp; 2 (Volume):</em> targets 9 or 10 reps</li>
               <li><em>Sessions 3 &amp; 4 (Middle):</em> targets 5, 6, or 7 reps</li>
@@ -72,8 +73,8 @@
             </ul>
           </li>
           <li><strong>Conservative Rounding &amp; Rep Pick:</strong> Target weights always round <em>down</em> to your gym's increments (<strong>Home:</strong> 1 kg barbell / 4–41.5 kg in 1.5 kg dumbbell steps; <strong>Work:</strong> 2.5 kg barbell &amp; dumbbells). Within each phase's rep range, the app picks whichever rep count gives a rounded-down weight whose implied 1RM is closest to your Training Max.</li>
-          <li><strong>Working Sets:</strong> 2 sets at <strong>RPE 8</strong> (2 RIR) followed by 1 <strong>AMRAP</strong> set (RPE 10 / 0 RIR).</li>
-          <li><strong>Warmup Sets:</strong> Barbell lifts start with the empty bar (20 kg; Deadlift jumps to 70 kg first), step up by phase rounded to 10 kg (with one fewer warmup on Middle/Heavy OHP), keep jumps non-increasing into the working weight, and stay under RPE 7 with at most 8 reps per set.</li>
+          <li><strong>Working Sets &amp; Notes:</strong> 2 sets at <strong>RPE 8</strong> followed by 1 <strong>AMRAP</strong> set (RPE 10). When <strong>Include Barbell Rows</strong> is enabled, Deadlift drops to only its AMRAP working set. Each exported workout's note includes a condensed overview of all 6 sessions with <code>&gt;</code> marking the current session.</li>
+          <li><strong>Warmup Sets:</strong> Barbell lifts start with the empty bar (20 kg; Deadlift jumps to 70 kg first), step up by phase rounded to 10 kg (one fewer warmup on Middle/Heavy OHP &amp; Barbell Row; max 3 loaded warmups on Bench), enforce non-increasing jumps with a minimum gap below working weight (5 kg for OHP &amp; Barbell Row; 5% for other lifts) and plate-friendly final warmups, and stay under RPE 7 with at most 8 reps per set.</li>
         </ul>
       </section>
     </div>
@@ -85,12 +86,15 @@
       <button id="options-close-btn" type="button" class="help-close-button" aria-label="Close">×</button>
     </div>
     <div class="help-dialog-body">
-      <label class="option-row" for="option-show-graphs">
+      <label class="option-row" for="option-start-with">
         <span class="option-text">
-          <strong>3-Month Progress Graphs</strong>
-          <span class="option-desc">Show an estimated 1RM chart for each lift in Recent Summary.</span>
+          <strong>Starting Day</strong>
+          <span class="option-desc">Choose which workout starts the 6-session block.</span>
         </span>
-        <input id="option-show-graphs" type="checkbox" class="option-checkbox">
+        <select id="option-start-with" class="option-select">
+          <option value="bench">Bench</option>
+          <option value="ohp">OHP</option>
+        </select>
       </label>
 
       <label class="option-row" for="option-include-rows">
@@ -100,9 +104,17 @@
         </span>
         <input id="option-include-rows" type="checkbox" class="option-checkbox">
       </label>
+
+      <label class="option-row" for="option-show-graphs">
+        <span class="option-text">
+          <strong>3-Month Progress Graphs</strong>
+          <span class="option-desc">Show an estimated 1RM chart for each lift in Recent Summary.</span>
+        </span>
+        <input id="option-show-graphs" type="checkbox" class="option-checkbox">
+      </label>
     </div>
   </dialog>
 
-  <script type="module" src="script.js?v=49"></script>
+  <script type="module" src="script.js?v=53"></script>
 </body>
 </html>

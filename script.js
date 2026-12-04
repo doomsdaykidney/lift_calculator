@@ -5,7 +5,12 @@ import {
   getRecentHistoryWindow,
   calculateTrainingMax,
 } from "./calculator.js?v=44";
-import { MAIN_LIFTS, ALL_TRACKED_LIFTS, generateTrainingBlock } from "./program.js?v=48";
+import {
+  MAIN_LIFTS,
+  ALL_TRACKED_LIFTS,
+  getLiftDisplayName,
+  generateTrainingBlock,
+} from "./program.js?v=50";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
@@ -20,6 +25,7 @@ const helpDialog = document.getElementById("help-dialog");
 const optionsOpenBtn = document.getElementById("options-open-btn");
 const optionsCloseBtn = document.getElementById("options-close-btn");
 const optionsDialog = document.getElementById("options-dialog");
+const optionStartWith = document.getElementById("option-start-with");
 const optionShowGraphs = document.getElementById("option-show-graphs");
 const optionIncludeRows = document.getElementById("option-include-rows");
 
@@ -29,17 +35,12 @@ const DEFAULT_RECENT_SELECTED = 3;
 const RECENT_DISPLAY_LIMIT = 5;
 const CHART_WINDOW_DAYS = 90;
 
-const SUMMARY_DISPLAY_NAMES = Object.freeze({
-  "Barbell Squat": "Squat",
-  "Flat Barbell Bench Press": "Bench",
-  "Overhead Press": "OHP",
-});
-
 const state = {
   // Map<exerciseName, { equipment, recentSessions, historySessions, selectedDates: Set<string> }>
   lifts: new Map(),
   meta: null,
   options: {
+    startWith: "bench", // "bench" | "ohp"
     showGraphs: false,
     includeRows: false,
   },
@@ -101,6 +102,9 @@ function loadSavedOptions() {
       return;
     }
     const parsed = JSON.parse(raw);
+    if (parsed && (parsed.startWith === "bench" || parsed.startWith === "ohp")) {
+      state.options.startWith = parsed.startWith;
+    }
     if (parsed && typeof parsed.showGraphs === "boolean") {
       state.options.showGraphs = parsed.showGraphs;
     }
@@ -110,6 +114,7 @@ function loadSavedOptions() {
   } catch {
     // Ignore storage errors
   }
+  optionStartWith.value = state.options.startWith;
   optionShowGraphs.checked = state.options.showGraphs;
   optionIncludeRows.checked = state.options.includeRows;
 }
@@ -346,11 +351,11 @@ function createTrendBadge(direction) {
   const trendBadge = document.createElement("span");
   trendBadge.className = `trend-badge trend-${direction}`;
   if (direction === "up") {
-    trendBadge.textContent = "↗ Trending up";
+    trendBadge.textContent = "↗ Getting swole lad";
   } else if (direction === "down") {
-    trendBadge.textContent = "↘ Trending down";
+    trendBadge.textContent = "↘ Put in the work";
   } else {
-    trendBadge.textContent = "→ Steady";
+    trendBadge.textContent = "→ Holding steady";
   }
   return trendBadge;
 }
@@ -693,7 +698,7 @@ function renderRecentSummary() {
     titleGroup.className = "summary-title-group";
 
     const title = document.createElement("h3");
-    title.textContent = SUMMARY_DISPLAY_NAMES[name] || name;
+    title.textContent = getLiftDisplayName(name);
     titleGroup.appendChild(title);
 
     if (!lift || lift.recentSessions.length === 0) {
@@ -875,7 +880,10 @@ function renderTrainingBlock() {
     return;
   }
 
-  const blockOptions = { includeRows: state.options.includeRows };
+  const blockOptions = {
+    includeRows: state.options.includeRows,
+    startWith: state.options.startWith,
+  };
   const homeSessions = generateTrainingBlock(state.lifts, { ...blockOptions, gym: "home" });
   const workSessions = generateTrainingBlock(state.lifts, { ...blockOptions, gym: "work" });
 
@@ -914,7 +922,7 @@ function renderTrainingBlock() {
 
         const nameEl = document.createElement("span");
         nameEl.className = "workout-item-name";
-        nameEl.textContent = homeEx.name;
+        nameEl.textContent = homeEx.displayName || getLiftDisplayName(homeEx.name);
 
         const detailEl = document.createElement("span");
         detailEl.className = "workout-item-detail";
@@ -925,7 +933,7 @@ function renderTrainingBlock() {
       } else {
         const nameEl = document.createElement("div");
         nameEl.className = "workout-item-name";
-        nameEl.textContent = homeEx.name;
+        nameEl.textContent = homeEx.displayName || getLiftDisplayName(homeEx.name);
         block.appendChild(nameEl);
 
         if (homeEx.missingData) {
@@ -1017,6 +1025,12 @@ function bindDialog(dialog, openBtn, closeBtn) {
 
 bindDialog(helpDialog, helpOpenBtn, helpCloseBtn);
 bindDialog(optionsDialog, optionsOpenBtn, optionsCloseBtn);
+
+optionStartWith.addEventListener("change", () => {
+  state.options.startWith = optionStartWith.value === "ohp" ? "ohp" : "bench";
+  saveOptions();
+  renderTrainingBlock();
+});
 
 optionShowGraphs.addEventListener("change", () => {
   state.options.showGraphs = optionShowGraphs.checked;

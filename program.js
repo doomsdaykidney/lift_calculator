@@ -1,19 +1,20 @@
 /**
- * Training Block Generator (ABABAB — 6 workouts)
+ * 6-Session Training Block Generator
  *
- * Workout A: Pull Up (1x15), Flat Barbell Bench Press, Deadlift
- * Workout B: Pull Up (1x15), Overhead Press, Barbell Squat
+ * Alternates Bench & Deadlift days (Pull Up x15, Bench, Deadlift, optional Barbell Row)
+ * and OHP & Squat days (Pull Up x15, OHP, Squat), starting on either day.
  *
  * Phases:
- * - Sessions 1 & 2 (High Volume): candidate reps [9, 10]
- * - Sessions 3 & 4 (Medium):      candidate reps [5, 6, 7]
- * - Sessions 5 & 6 (Heavy):       candidate reps [2, 3]
+ * - Sessions 1 & 2 (Volume): candidate reps [9, 10]
+ * - Sessions 3 & 4 (Middle): candidate reps [5, 6, 7]
+ * - Sessions 5 & 6 (Heavy):  candidate reps [2, 3]
  *
  * For each weighted lift, infers equipment (barbell or dumbbell) from previous
  * workout increments, picks whichever candidate rep count yields a
  * conservatively rounded-down weight whose implied 1RM is closest to the
- * exercise's Training Max, and generates 2 working sets at RPE 8 (2 RIR)
- * followed by 1 AMRAP set (RPE 10 / 0 RIR).
+ * exercise's Training Max, adds plate-friendly non-increasing warmups, and
+ * generates 2 working sets at RPE 8 followed by 1 AMRAP set at RPE 10
+ * (or AMRAP-only for Deadlift when Barbell Row is enabled).
  */
 
 import {
@@ -35,6 +36,19 @@ export const MAIN_LIFTS = Object.freeze([
 export const OPTIONAL_LIFTS = Object.freeze(["Barbell Row"]);
 
 export const ALL_TRACKED_LIFTS = Object.freeze([...MAIN_LIFTS, ...OPTIONAL_LIFTS]);
+
+export const LIFT_DISPLAY_NAMES = Object.freeze({
+  "Barbell Squat": "Squat",
+  "Flat Barbell Bench Press": "Bench",
+  "Overhead Press": "OHP",
+  Deadlift: "Deadlift",
+  "Barbell Row": "Barbell Row",
+  "Pull Up": "Pull Up",
+});
+
+export function getLiftDisplayName(name) {
+  return LIFT_DISPLAY_NAMES[name] || name;
+}
 
 export const BLOCK_PHASES = Object.freeze([
   { id: "high-volume", label: "Volume", candidateReps: [9, 10], warmupPcts: [0.5, 0.8] },
@@ -262,36 +276,38 @@ export function generateWarmupSets({
 }
 
 export const WORKOUT_TEMPLATES = Object.freeze({
-  A: {
-    id: "A",
-    label: "Workout A",
+  bench: {
+    id: "bench",
     displayName: "Bench & Deadlift",
     exercises: [
       { name: "Pull Up", category: "Back", bodyweightReps: 15 },
-      { name: "Flat Barbell Bench Press", shortName: "BP", category: "Chest" },
+      { name: "Flat Barbell Bench Press", shortName: "Bench", category: "Chest" },
       { name: "Deadlift", shortName: "DL", category: "Back" },
     ],
   },
-  B: {
-    id: "B",
-    label: "Workout B",
+  ohp: {
+    id: "ohp",
     displayName: "OHP & Squat",
     exercises: [
       { name: "Pull Up", category: "Back", bodyweightReps: 15 },
       { name: "Overhead Press", shortName: "OHP", category: "Shoulders" },
-      { name: "Barbell Squat", shortName: "SQ", category: "Legs" },
+      { name: "Barbell Squat", shortName: "Squat", category: "Legs" },
     ],
   },
 });
 
-export const BLOCK_SCHEDULE = Object.freeze([
-  { sessionNumber: 1, workoutId: "A", phaseIndex: 0 },
-  { sessionNumber: 2, workoutId: "B", phaseIndex: 0 },
-  { sessionNumber: 3, workoutId: "A", phaseIndex: 1 },
-  { sessionNumber: 4, workoutId: "B", phaseIndex: 1 },
-  { sessionNumber: 5, workoutId: "A", phaseIndex: 2 },
-  { sessionNumber: 6, workoutId: "B", phaseIndex: 2 },
-]);
+function buildBlockSchedule(startWith = "bench") {
+  const pair = startWith === "ohp" ? ["ohp", "bench"] : ["bench", "ohp"];
+  const schedule = [];
+  let sessionNumber = 1;
+  for (let phaseIndex = 0; phaseIndex < BLOCK_PHASES.length; phaseIndex++) {
+    for (const workoutId of pair) {
+      schedule.push({ sessionNumber, workoutId, phaseIndex });
+      sessionNumber++;
+    }
+  }
+  return schedule;
+}
 
 /**
  * Pick the candidate rep count whose conservatively rounded-down weight
@@ -333,15 +349,19 @@ function getProfileIdForGym(gym, equipment = "barbell") {
 }
 
 /**
- * Generate the full 6-workout ABABAB training block from saved lift summaries.
+ * Generate the full 6-workout training block from saved lift summaries.
  *
  * @param {Map<string, { equipment: "barbell"|"dumbbell", recentSessions: Array, selectedDates: Set<string> }>} liftsMap
  * @param {Object} [options]
  * @param {"home"|"work"} [options.gym="home"]
  * @param {boolean} [options.includeRows=false]
+ * @param {"bench"|"ohp"} [options.startWith="bench"]
  * @returns {Array<Object>} Array of 6 generated session objects
  */
-export function generateTrainingBlock(liftsMap, { gym = "home", includeRows = false } = {}) {
+export function generateTrainingBlock(
+  liftsMap,
+  { gym = "home", includeRows = false, startWith = "bench" } = {}
+) {
   const workingRpe = 8;
 
   const liftStats = new Map();
@@ -358,22 +378,23 @@ export function generateTrainingBlock(liftsMap, { gym = "home", includeRows = fa
   }
 
   const gymLabel = gym === "work" ? "Work Gym" : "Home Gym";
+  const schedule = buildBlockSchedule(startWith);
 
   // First pass: compute planned exercises for all 6 sessions
-  const draftedSessions = BLOCK_SCHEDULE.map(({ sessionNumber, workoutId, phaseIndex }) => {
+  const draftedSessions = schedule.map(({ sessionNumber, workoutId, phaseIndex }) => {
     const template = WORKOUT_TEMPLATES[workoutId];
     const phase = BLOCK_PHASES[phaseIndex];
 
     const templateExercises =
-      workoutId === "A" && includeRows
+      workoutId === "bench" && includeRows
         ? [
             ...template.exercises,
-            { name: "Barbell Row", shortName: "ROW", category: "Back" },
+            { name: "Barbell Row", shortName: "Row", category: "Back" },
           ]
         : template.exercises;
 
     const displayName =
-      workoutId === "A" && includeRows
+      workoutId === "bench" && includeRows
         ? "Bench, Deadlift & Row"
         : template.displayName;
 
@@ -381,6 +402,7 @@ export function generateTrainingBlock(liftsMap, { gym = "home", includeRows = fa
       if (ex.bodyweightReps) {
         return {
           name: ex.name,
+          displayName: getLiftDisplayName(ex.name),
           category: ex.category,
           isBodyweight: true,
           trainingMax: null,
@@ -399,7 +421,8 @@ export function generateTrainingBlock(liftsMap, { gym = "home", includeRows = fa
       if (!stats || stats.trainingMax === null) {
         return {
           name: ex.name,
-          shortName: ex.shortName || ex.name,
+          displayName: getLiftDisplayName(ex.name),
+          shortName: ex.shortName || getLiftDisplayName(ex.name),
           category: ex.category,
           isBodyweight: false,
           missingData: true,
@@ -415,7 +438,8 @@ export function generateTrainingBlock(liftsMap, { gym = "home", includeRows = fa
       if (!target) {
         return {
           name: ex.name,
-          shortName: ex.shortName || ex.name,
+          displayName: getLiftDisplayName(ex.name),
+          shortName: ex.shortName || getLiftDisplayName(ex.name),
           category: ex.category,
           isBodyweight: false,
           missingData: true,
@@ -448,7 +472,8 @@ export function generateTrainingBlock(liftsMap, { gym = "home", includeRows = fa
 
       return {
         name: ex.name,
-        shortName: ex.shortName || ex.name,
+        displayName: getLiftDisplayName(ex.name),
+        shortName: ex.shortName || getLiftDisplayName(ex.name),
         category: ex.category,
         equipment: stats.equipment,
         isBodyweight: false,
@@ -480,12 +505,11 @@ export function generateTrainingBlock(liftsMap, { gym = "home", includeRows = fa
     return {
       sessionNumber,
       workoutId,
-      workoutLabel: template.label,
       phaseLabel: phase.label,
       title: `${displayName} - ${phase.label} Day`,
       gymLabel,
       exercises: plannedExercises,
-      condensedLine: `${sessionNumber}${workoutId}: ${summaryParts.join(" | ")}`,
+      condensedLine: `${sessionNumber}: ${summaryParts.join(" | ")}`,
     };
   });
 

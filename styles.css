@@ -565,6 +565,17 @@ h3 {
   cursor: pointer;
 }
 
+.option-select {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0.35rem 0.6rem;
+  font-size: 16px;
+  color: var(--text);
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
 /* 3-month progress chart in Recent Summary */
 .lift-chart-wrap {
   position: relative;
