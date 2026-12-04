@@ -9,7 +9,7 @@ Everything runs locally in your browser—no backend or account required.
 - **FitNotes CSV Import**: Parses full multi-year FitNotes exports locally and saves a compact summary to `localStorage` for offline use.
 - **Recent Summary & Trends**: Shows the last 5 best sets per lift (3 most recent selected by default), Training Max (Brzycki formula), recent 5-point moving average trend badges, and optional interactive 3-month progress charts.
 - **6-Session Training Block**: Alternates **Bench & Deadlift** (with optional **Barbell Row**) and **OHP & Squat** across **Volume**, **Middle**, and **Heavy** phases, with conservative downward rounding for both Home (`1 kg` barbell / `1.5 kg` adjustable dumbbells) and Work (`2.5 kg`) gyms.
-- **FitNotes JSON Export**: One-tap **Copy Home** and **Copy Work** buttons formatted for FitNotes iOS **Import Workout**, including warmups and a condensed 6-session block note.
+- **FitNotes JSON Export**: One-tap **Copy Home** and **Copy Work** buttons formatted for FitNotes iOS **Import Workout**, including warmups and workout notes with the session name, working sets, and Training Maxes.
 
 ## Live Site
 

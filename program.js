@@ -380,8 +380,7 @@ export function generateTrainingBlock(
   const gymLabel = gym === "work" ? "Work Gym" : "Home Gym";
   const schedule = buildBlockSchedule(startWith);
 
-  // First pass: compute planned exercises for all 6 sessions
-  const draftedSessions = schedule.map(({ sessionNumber, workoutId, phaseIndex }) => {
+  return schedule.map(({ sessionNumber, workoutId, phaseIndex }) => {
     const template = WORKOUT_TEMPLATES[workoutId];
     const phase = BLOCK_PHASES[phaseIndex];
 
@@ -494,13 +493,25 @@ export function generateTrainingBlock(
       };
     });
 
-    const summaryParts = plannedExercises
-      .filter((e) => !e.isBodyweight && !e.missingData)
-      .map((e) =>
-        e.amrapOnly
-          ? `${e.shortName} ${e.targetWeight}x${e.amrapTargetReps}+`
-          : `${e.shortName} ${e.targetWeight}x${e.subMaxReps},${e.subMaxReps},${e.amrapTargetReps}+`
-      );
+    const noteLines = [`${displayName} - ${phase.label} Day (${gymLabel})`];
+    for (const e of plannedExercises) {
+      if (e.isBodyweight || e.missingData) {
+        continue;
+      }
+      const setsStr = e.amrapOnly
+        ? `${e.targetWeight}kg x ${e.amrapTargetReps}+`
+        : `${e.targetWeight}kg x ${e.subMaxReps},${e.subMaxReps},${e.amrapTargetReps}+`;
+      const tmStr = e.trainingMax !== null ? ` (TM ${e.trainingMax.toFixed(2)}kg)` : "";
+      noteLines.push(`${e.displayName}: ${setsStr}${tmStr}`);
+    }
+    const workoutNotes = noteLines.join("\n");
+
+    const fitNotesWorkout = buildFitNotesWorkout({
+      notes: workoutNotes,
+      exercises: plannedExercises
+        .filter((e) => e.fitNotesEntry !== null)
+        .map((e) => e.fitNotesEntry),
+    });
 
     return {
       sessionNumber,
@@ -508,32 +519,8 @@ export function generateTrainingBlock(
       phaseLabel: phase.label,
       title: `${displayName} - ${phase.label} Day`,
       gymLabel,
+      notes: workoutNotes,
       exercises: plannedExercises,
-      condensedLine: `${sessionNumber}: ${summaryParts.join(" | ")}`,
-    };
-  });
-
-  // Second pass: attach full condensed block notes with current session marked
-  return draftedSessions.map((session) => {
-    const noteLines = [
-      `Block (${gymLabel}):`,
-      ...draftedSessions.map((other) => {
-        const prefix = other.sessionNumber === session.sessionNumber ? "> " : "  ";
-        return `${prefix}${other.condensedLine}`;
-      }),
-    ];
-    const workoutNotes = noteLines.join("\n");
-
-    const fitNotesWorkout = buildFitNotesWorkout({
-      notes: workoutNotes,
-      exercises: session.exercises
-        .filter((e) => e.fitNotesEntry !== null)
-        .map((e) => e.fitNotesEntry),
-    });
-
-    return {
-      ...session,
-      notes: workoutNotes,
       fitNotesWorkout,
     };
   });
