@@ -15,6 +15,8 @@ import {
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
 const clearDataBtn = document.getElementById("clear-data-btn");
+const quickCopySection = document.getElementById("quick-copy-section");
+const quickCopyGrid = document.getElementById("quick-copy-grid");
 const summarySection = document.getElementById("summary-section");
 const summaryExercisesContainer = document.getElementById("summary-exercises");
 const blockSection = document.getElementById("block-section");
@@ -28,6 +30,7 @@ const optionsDialog = document.getElementById("options-dialog");
 const optionStartWith = document.getElementById("option-start-with");
 const optionShowGraphs = document.getElementById("option-show-graphs");
 const optionIncludeRows = document.getElementById("option-include-rows");
+const optionQuickCopy = document.getElementById("option-quick-copy");
 
 const STORAGE_KEY = "lift_calculator_state_v1";
 const OPTIONS_STORAGE_KEY = "lift_calculator_options_v1";
@@ -43,6 +46,7 @@ const state = {
     startWith: "bench", // "bench" | "ohp"
     showGraphs: false,
     includeRows: false,
+    quickCopy: false,
   },
 };
 
@@ -111,12 +115,16 @@ function loadSavedOptions() {
     if (parsed && typeof parsed.includeRows === "boolean") {
       state.options.includeRows = parsed.includeRows;
     }
+    if (parsed && typeof parsed.quickCopy === "boolean") {
+      state.options.quickCopy = parsed.quickCopy;
+    }
   } catch {
     // Ignore storage errors
   }
   optionStartWith.value = state.options.startWith;
   optionShowGraphs.checked = state.options.showGraphs;
   optionIncludeRows.checked = state.options.includeRows;
+  optionQuickCopy.checked = state.options.quickCopy;
 }
 
 function saveState() {
@@ -208,6 +216,7 @@ function clearSavedState() {
   uploadStatus.classList.remove("error");
   uploadStatus.textContent = "No file loaded yet.";
   clearDataBtn.classList.add("hidden");
+  quickCopySection.classList.add("hidden");
   summarySection.classList.add("hidden");
   blockSection.classList.add("hidden");
 }
@@ -874,8 +883,45 @@ function buildSetTable(exercise, gymClass) {
   return table;
 }
 
+function createQuickCopyButton(titleText, gymLabel, jsonString, extraClass = "") {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = extraClass
+    ? `copy-button quick-copy-btn ${extraClass}`
+    : "copy-button quick-copy-btn";
+
+  const renderContent = (main, sub) => {
+    btn.innerHTML = "";
+    const titleEl = document.createElement("span");
+    titleEl.className = "quick-copy-title";
+    titleEl.textContent = main;
+    const subEl = document.createElement("span");
+    subEl.className = "quick-copy-sub";
+    subEl.textContent = sub;
+    btn.append(titleEl, subEl);
+  };
+
+  renderContent(titleText, gymLabel);
+
+  btn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(jsonString);
+      renderContent("Copied!", `${titleText} (${gymLabel})`);
+      btn.classList.add("copied");
+      setTimeout(() => {
+        renderContent(titleText, gymLabel);
+        btn.classList.remove("copied");
+      }, 2000);
+    } catch {
+      renderContent("Clipboard blocked", gymLabel);
+    }
+  });
+  return btn;
+}
+
 function renderTrainingBlock() {
   if (state.lifts.size === 0) {
+    quickCopySection.classList.add("hidden");
     blockSection.classList.add("hidden");
     return;
   }
@@ -886,6 +932,26 @@ function renderTrainingBlock() {
   };
   const homeSessions = generateTrainingBlock(state.lifts, { ...blockOptions, gym: "home" });
   const workSessions = generateTrainingBlock(state.lifts, { ...blockOptions, gym: "work" });
+
+  // Render optional Quick Copy section above Recent Summary
+  if (state.options.quickCopy) {
+    quickCopySection.classList.remove("hidden");
+    quickCopyGrid.innerHTML = "";
+    for (let i = 0; i < homeSessions.length; i++) {
+      const homeSession = homeSessions[i];
+      const workSession = workSessions[i];
+      const dayShort = homeSession.workoutId === "bench" ? "Bench" : "OHP";
+      const label = `${dayShort} · ${homeSession.phaseLabel}`;
+      const homeJson = JSON.stringify(homeSession.fitNotesWorkout, null, 2);
+      const workJson = JSON.stringify(workSession.fitNotesWorkout, null, 2);
+      quickCopyGrid.append(
+        createQuickCopyButton(label, "Home", homeJson),
+        createQuickCopyButton(label, "Work", workJson, "copy-button-secondary")
+      );
+    }
+  } else {
+    quickCopySection.classList.add("hidden");
+  }
 
   blockSection.classList.remove("hidden");
   blockSessionsContainer.innerHTML = "";
@@ -1042,6 +1108,12 @@ optionIncludeRows.addEventListener("change", () => {
   state.options.includeRows = optionIncludeRows.checked;
   saveOptions();
   renderRecentSummary();
+  renderTrainingBlock();
+});
+
+optionQuickCopy.addEventListener("change", () => {
+  state.options.quickCopy = optionQuickCopy.checked;
+  saveOptions();
   renderTrainingBlock();
 });
 

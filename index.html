@@ -6,7 +6,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827">
   <title>Lift Calculator</title>
-  <link rel="stylesheet" href="styles.css?v=50">
+  <link rel="stylesheet" href="styles.css?v=55">
 </head>
 <body>
   <main class="container">
@@ -29,6 +29,11 @@
       </label>
       <p id="upload-status" class="status">No file loaded yet.</p>
       <button id="clear-data-btn" type="button" class="clear-button hidden">Clear saved data</button>
+    </section>
+
+    <section id="quick-copy-section" class="card hidden" aria-labelledby="quick-copy-heading">
+      <h2 id="quick-copy-heading">Quick Copy</h2>
+      <div id="quick-copy-grid" class="quick-copy-grid"></div>
     </section>
 
     <section id="summary-section" class="card hidden" aria-labelledby="summary-heading">
@@ -112,9 +117,17 @@
         </span>
         <input id="option-show-graphs" type="checkbox" class="option-checkbox">
       </label>
+
+      <label class="option-row" for="option-quick-copy">
+        <span class="option-text">
+          <strong>Quick Copy Buttons</strong>
+          <span class="option-desc">Show compact copy buttons for all 6 workouts above Recent Summary.</span>
+        </span>
+        <input id="option-quick-copy" type="checkbox" class="option-checkbox">
+      </label>
     </div>
   </dialog>
 
-  <script type="module" src="script.js?v=53"></script>
+  <script type="module" src="script.js?v=55"></script>
 </body>
 </html>
