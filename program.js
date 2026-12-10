@@ -59,7 +59,7 @@ export const BLOCK_PHASES = Object.freeze([
 const EMPTY_BARBELL_KG = 20;
 const DEADLIFT_FIRST_LOAD_KG = 70;
 const OHP_MIN_WARMUP_GAP_KG = 5;
-const DEFAULT_MIN_WARMUP_GAP_PCT = 0.05;
+const DEFAULT_MIN_WARMUP_GAP_KG = 10;
 const WARMUP_ROUND_KG = 10;
 const MAX_WARMUP_REPS = 8;
 const MAX_WARMUP_RPE = 6; // Strictly below RPE 7
@@ -168,12 +168,12 @@ export function generateWarmupSets({
   const isDeadlift = exerciseName === "Deadlift" && workingWeight > DEADLIFT_FIRST_LOAD_KG;
   const isLightBarbell =
     exerciseName === "Overhead Press" || exerciseName === "Barbell Row";
+  const isOverheadPress = exerciseName === "Overhead Press";
   const isBenchPress = exerciseName === "Flat Barbell Bench Press";
 
-  // Enforce minimum gap below working weight (5 kg for OHP & Barbell Row, 5% for other lifts)
-  const maxWarmupWeight = isLightBarbell
-    ? Math.round((workingWeight - OHP_MIN_WARMUP_GAP_KG) * 100) / 100
-    : Math.round(workingWeight * (1 - DEFAULT_MIN_WARMUP_GAP_PCT) * 100) / 100;
+  // Enforce minimum gap below working weight (5 kg for OHP, 10 kg for all other lifts)
+  const minWarmupGapKg = isOverheadPress ? OHP_MIN_WARMUP_GAP_KG : DEFAULT_MIN_WARMUP_GAP_KG;
+  const maxWarmupWeight = Math.round((workingWeight - minWarmupGapKg) * 100) / 100;
 
   if (isDeadlift) {
     if (DEADLIFT_FIRST_LOAD_KG <= maxWarmupWeight + 1e-9) {
