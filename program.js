@@ -13,8 +13,8 @@
  * workout increments, picks whichever candidate rep count yields a
  * conservatively rounded-down weight whose implied 1RM is closest to the
  * exercise's Training Max, adds plate-friendly non-increasing warmups, and
- * generates 2 working sets at RPE 8 followed by 1 AMRAP set at RPE 10
- * (or AMRAP-only for Deadlift when Barbell Row is enabled).
+ * generates 2 working sets at configurable RPE (6–9, default 8) followed by
+ * 1 AMRAP set at RPE 10 (or AMRAP-only for Deadlift when Barbell Row is enabled).
  */
 
 import {
@@ -356,13 +356,21 @@ function getProfileIdForGym(gym, equipment = "barbell") {
  * @param {"home"|"work"} [options.gym="home"]
  * @param {boolean} [options.includeRows=false]
  * @param {"bench"|"ohp"} [options.startWith="bench"]
+ * @param {6|7|8|9} [options.workingRpe=8]
+ * @param {boolean} [options.matchFinalSetReps=false]
  * @returns {Array<Object>} Array of 6 generated session objects
  */
 export function generateTrainingBlock(
   liftsMap,
-  { gym = "home", includeRows = false, startWith = "bench" } = {}
+  {
+    gym = "home",
+    includeRows = false,
+    startWith = "bench",
+    workingRpe = 8,
+    matchFinalSetReps = false,
+  } = {}
 ) {
-  const workingRpe = 8;
+  const validRpe = [6, 7, 8, 9].includes(Number(workingRpe)) ? Number(workingRpe) : 8;
 
   const liftStats = new Map();
 
@@ -448,7 +456,7 @@ export function generateTrainingBlock(
         };
       }
 
-      const subMaxReps = Math.max(1, getRepsForRpe(workingRpe, target.weight, stats.trainingMax));
+      const subMaxReps = Math.max(1, getRepsForRpe(validRpe, target.weight, stats.trainingMax));
       const profile = EQUIPMENT_PROFILES[profileId] || EQUIPMENT_PROFILES["home-barbell"];
       const warmupSets = generateWarmupSets({
         exerciseName: ex.name,
@@ -459,13 +467,18 @@ export function generateTrainingBlock(
         step: profile.step,
       });
 
+      const finalSetReps = matchFinalSetReps ? subMaxReps : target.reps;
+      const finalSet = matchFinalSetReps
+        ? { weight: target.weight, reps: finalSetReps, notes: "AMRAP" }
+        : { weight: target.weight, reps: finalSetReps, rpe: 10 };
+
       const amrapOnly = includeRows && ex.name === "Deadlift";
       const workingSets = amrapOnly
-        ? [{ weight: target.weight, reps: target.reps, rpe: 10 }]
+        ? [finalSet]
         : [
-            { weight: target.weight, reps: subMaxReps, rpe: workingRpe },
-            { weight: target.weight, reps: subMaxReps, rpe: workingRpe },
-            { weight: target.weight, reps: target.reps, rpe: 10 },
+            { weight: target.weight, reps: subMaxReps, rpe: validRpe },
+            { weight: target.weight, reps: subMaxReps, rpe: validRpe },
+            finalSet,
           ];
       const sets = [...warmupSets, ...workingSets];
 
@@ -480,7 +493,7 @@ export function generateTrainingBlock(
         trainingMax: stats.trainingMax,
         targetWeight: target.weight,
         subMaxReps,
-        amrapTargetReps: target.reps,
+        amrapTargetReps: finalSetReps,
         implied1RM: target.implied1RM,
         sets,
         fitNotesEntry: {

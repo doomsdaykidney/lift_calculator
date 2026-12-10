@@ -594,15 +594,40 @@ h3 {
   cursor: pointer;
 }
 
-.option-select {
-  flex-shrink: 0;
-  min-height: 40px;
-  padding: 0.35rem 0.6rem;
-  font-size: 16px;
-  color: var(--text);
-  background-color: var(--bg);
+.option-row-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  cursor: default;
+}
+
+.segmented-control {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
+  background-color: var(--bg);
+}
+
+.segmented-btn {
+  min-height: 40px;
+  padding: 0.4rem 0.5rem;
+  border: none;
+  border-radius: 7px;
+  background-color: transparent;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.segmented-btn[aria-pressed="true"] {
+  background-color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* 3-month progress chart in Recent Summary */

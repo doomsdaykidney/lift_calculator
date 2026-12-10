@@ -10,7 +10,7 @@ import {
   ALL_TRACKED_LIFTS,
   getLiftDisplayName,
   generateTrainingBlock,
-} from "./program.js?v=57";
+} from "./program.js?v=59";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");
@@ -28,6 +28,8 @@ const optionsOpenBtn = document.getElementById("options-open-btn");
 const optionsCloseBtn = document.getElementById("options-close-btn");
 const optionsDialog = document.getElementById("options-dialog");
 const optionStartWith = document.getElementById("option-start-with");
+const optionWorkingRpe = document.getElementById("option-working-rpe");
+const optionMatchFinalReps = document.getElementById("option-match-final-reps");
 const optionShowGraphs = document.getElementById("option-show-graphs");
 const optionIncludeRows = document.getElementById("option-include-rows");
 const optionQuickCopy = document.getElementById("option-quick-copy");
@@ -37,6 +39,7 @@ const OPTIONS_STORAGE_KEY = "lift_calculator_options_v1";
 const DEFAULT_RECENT_SELECTED = 3;
 const RECENT_DISPLAY_LIMIT = 5;
 const CHART_WINDOW_DAYS = 90;
+const VALID_WORKING_RPES = [6, 7, 8, 9];
 
 const state = {
   // Map<exerciseName, { equipment, recentSessions, historySessions, selectedDates: Set<string> }>
@@ -44,6 +47,8 @@ const state = {
   meta: null,
   options: {
     startWith: "bench", // "bench" | "ohp"
+    workingRpe: 8,
+    matchFinalSetReps: false,
     showGraphs: false,
     includeRows: false,
     quickCopy: false,
@@ -91,6 +96,23 @@ function formatTimestamp(isoTimestamp) {
   return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function syncSegmentedControl(container, activeValue) {
+  const target = String(activeValue);
+  for (const btn of container.querySelectorAll(".segmented-btn")) {
+    btn.setAttribute("aria-pressed", btn.dataset.value === target ? "true" : "false");
+  }
+}
+
+function bindSegmentedControl(container, onSelect) {
+  container.addEventListener("click", (event) => {
+    const btn = event.target.closest(".segmented-btn");
+    if (!btn || !container.contains(btn)) {
+      return;
+    }
+    onSelect(btn.dataset.value);
+  });
+}
+
 function saveOptions() {
   try {
     localStorage.setItem(OPTIONS_STORAGE_KEY, JSON.stringify(state.options));
@@ -109,6 +131,12 @@ function loadSavedOptions() {
     if (parsed && (parsed.startWith === "bench" || parsed.startWith === "ohp")) {
       state.options.startWith = parsed.startWith;
     }
+    if (parsed && VALID_WORKING_RPES.includes(Number(parsed.workingRpe))) {
+      state.options.workingRpe = Number(parsed.workingRpe);
+    }
+    if (parsed && typeof parsed.matchFinalSetReps === "boolean") {
+      state.options.matchFinalSetReps = parsed.matchFinalSetReps;
+    }
     if (parsed && typeof parsed.showGraphs === "boolean") {
       state.options.showGraphs = parsed.showGraphs;
     }
@@ -121,7 +149,9 @@ function loadSavedOptions() {
   } catch {
     // Ignore storage errors
   }
-  optionStartWith.value = state.options.startWith;
+  syncSegmentedControl(optionStartWith, state.options.startWith);
+  syncSegmentedControl(optionWorkingRpe, state.options.workingRpe);
+  optionMatchFinalReps.checked = state.options.matchFinalSetReps;
   optionShowGraphs.checked = state.options.showGraphs;
   optionIncludeRows.checked = state.options.includeRows;
   optionQuickCopy.checked = state.options.quickCopy;
@@ -873,7 +903,7 @@ function buildSetTable(exercise, gymClass) {
     tdWeight.textContent = `${set.weight}`;
 
     const tdReps = document.createElement("td");
-    tdReps.textContent = set.rpe === 10 ? `${set.reps}+` : `${set.reps}`;
+    tdReps.textContent = set.rpe === 10 || set.notes === "AMRAP" ? `${set.reps}+` : `${set.reps}`;
 
     tr.append(tdWeight, tdReps);
     tbody.appendChild(tr);
@@ -929,6 +959,8 @@ function renderTrainingBlock() {
   const blockOptions = {
     includeRows: state.options.includeRows,
     startWith: state.options.startWith,
+    workingRpe: state.options.workingRpe,
+    matchFinalSetReps: state.options.matchFinalSetReps,
   };
   const homeSessions = generateTrainingBlock(state.lifts, { ...blockOptions, gym: "home" });
   const workSessions = generateTrainingBlock(state.lifts, { ...blockOptions, gym: "work" });
@@ -1046,12 +1078,10 @@ csvFileInput.addEventListener("change", async (event) => {
   uploadStatus.textContent = `Reading ${file.name}…`;
 
   try {
-    const start = performance.now();
     const text = await file.text();
     const records = parseFitNotesCsv(text);
     const exercisesMap = groupByExercise(records);
     buildLiftsFromParsed(exercisesMap);
-    const elapsedMs = Math.round(performance.now() - start);
 
     state.meta = {
       fileName: file.name,
@@ -1062,7 +1092,7 @@ csvFileInput.addEventListener("change", async (event) => {
 
     saveState();
 
-    uploadStatus.textContent = `Loaded ${file.name} (${records.length.toLocaleString()} sets across ${exercisesMap.size} exercises in ${elapsedMs} ms). Saved locally for offline use.`;
+    uploadStatus.textContent = `Loaded ${file.name} — saved locally for offline use.`;
     renderRecentSummary();
     renderTrainingBlock();
   } catch (err) {
@@ -1092,8 +1122,23 @@ function bindDialog(dialog, openBtn, closeBtn) {
 bindDialog(helpDialog, helpOpenBtn, helpCloseBtn);
 bindDialog(optionsDialog, optionsOpenBtn, optionsCloseBtn);
 
-optionStartWith.addEventListener("change", () => {
-  state.options.startWith = optionStartWith.value === "ohp" ? "ohp" : "bench";
+bindSegmentedControl(optionStartWith, (value) => {
+  state.options.startWith = value === "ohp" ? "ohp" : "bench";
+  syncSegmentedControl(optionStartWith, state.options.startWith);
+  saveOptions();
+  renderTrainingBlock();
+});
+
+bindSegmentedControl(optionWorkingRpe, (value) => {
+  const rpe = Number(value);
+  state.options.workingRpe = VALID_WORKING_RPES.includes(rpe) ? rpe : 8;
+  syncSegmentedControl(optionWorkingRpe, state.options.workingRpe);
+  saveOptions();
+  renderTrainingBlock();
+});
+
+optionMatchFinalReps.addEventListener("change", () => {
+  state.options.matchFinalSetReps = optionMatchFinalReps.checked;
   saveOptions();
   renderTrainingBlock();
 });

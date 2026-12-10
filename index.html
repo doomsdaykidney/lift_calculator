@@ -6,7 +6,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827">
   <title>Lift Calculator</title>
-  <link rel="stylesheet" href="styles.css?v=55">
+  <link rel="stylesheet" href="styles.css?v=58">
 </head>
 <body>
   <main class="container">
@@ -59,9 +59,10 @@
         <h3>How to Use</h3>
         <ol>
           <li><strong>Export from FitNotes:</strong> In FitNotes on iOS, go to <em>Settings → Export CSV</em> and save the file to your iPhone's <strong>Files</strong> app.</li>
-          <li><strong>Upload your CSV:</strong> Tap <strong>Choose FitNotes CSV</strong>. All parsing happens locally on your device—nothing is uploaded—and your summary is saved for offline use.</li>
-          <li><strong>Review Recent Summary:</strong> Check the last 5 best sets for Squat, Bench, OHP, and Deadlift (plus Barbell Row when enabled in Options). The 3 most recent are ticked by default; untick any out-of-routine session (or tick an older one) to update your Training Maxes live.</li>
-          <li><strong>Import into FitNotes:</strong> Tap <strong>Copy Home</strong> or <strong>Copy Work</strong> on a session, switch to an <em>empty</em> calendar day in FitNotes, tap <strong>(…) → Import Workout</strong>, paste, and tap <strong>Import</strong>.</li>
+          <li><strong>Load your CSV:</strong> Tap <strong>Choose FitNotes CSV</strong>. Everything runs locally on your device and is saved offline for future visits.</li>
+          <li><strong>Review Recent Summary:</strong> Check the last 5 best sessions per lift (3 most recent ticked by default). Toggle any session to include or exclude it from that lift's Training Max.</li>
+          <li><strong>Customise in Options:</strong> Set your <strong>Starting Day</strong> (<code>Bench</code> or <code>OHP</code>), <strong>Working Set RPE</strong> (<code>6</code>–<code>9</code>), <strong>Match Final Set Reps</strong>, <strong>Include Barbell Rows</strong>, <strong>3-Month Progress Graphs</strong>, and <strong>Quick Copy Buttons</strong>.</li>
+          <li><strong>Import into FitNotes:</strong> Tap <strong>Copy Home</strong> (green) or <strong>Copy Work</strong> (berry) on any session or in <strong>Quick Copy</strong>, open an <em>empty</em> calendar day in FitNotes, tap <strong>(…) → Import Workout</strong>, paste, and tap <strong>Import</strong>.</li>
         </ol>
       </section>
 
@@ -69,17 +70,17 @@
         <h3>How It Works</h3>
         <ul>
           <li><strong>Estimated 1RM &amp; Training Max:</strong> Each set's 1RM is estimated with the Brzycki formula (<code>weight × 36 / (37 − reps)</code>). Each day's highest estimated 1RM is averaged across your ticked sessions to form your Training Max.</li>
-          <li><strong>Trends &amp; Progress Graphs:</strong> Each lift shows a recent trend badge based on a 5-point moving average (ignoring local outliers). Turn on <strong>3-Month Progress Graphs</strong> in <strong>Options</strong> to view the scatter plot, moving average, right-edge Training Max marker (◀), and off-scale outlier markers (▲/▼). Tap any point or marker to inspect its date, weight, reps, and estimated 1RM.</li>
-          <li><strong>6-Session Training Block:</strong> Alternates <strong>Bench &amp; Deadlift</strong> days (Pull Up ×15, Bench, Deadlift — plus Barbell Row when enabled) and <strong>OHP &amp; Squat</strong> days (Pull Up ×15, OHP, Squat) across 3 phases (choose the starting day in <strong>Options</strong>):
+          <li><strong>Trends &amp; 3-Month Graphs:</strong> Each lift shows a recent trend badge (<em>Getting swole lad</em>, <em>Holding steady</em>, or <em>Put in the work</em>) from an outlier-filtered 5-point moving average (ignoring lifts &gt;12% off adjacent sessions, warmed up with pre-window history). With <strong>3-Month Progress Graphs</strong> enabled, each chart shows daily dots (filled = ticked), the 5-point moving average, a right-edge Training Max marker (◀), monthly dividers, and date-positioned ▲/▼ markers for omitted off-scale outliers; tap any dot or marker to inspect its date, weight, reps, and estimated 1RM.</li>
+          <li><strong>6-Session Training Block:</strong> Alternates <strong>Bench &amp; Deadlift</strong> days (Pull Up ×15, Bench, Deadlift — plus Barbell Row after Deadlift when enabled) and <strong>OHP &amp; Squat</strong> days (Pull Up ×15, OHP, Squat) across 3 phases, starting on your chosen day:
             <ul>
               <li><em>Sessions 1 &amp; 2 (Volume):</em> targets 9 or 10 reps</li>
               <li><em>Sessions 3 &amp; 4 (Middle):</em> targets 5, 6, or 7 reps</li>
               <li><em>Sessions 5 &amp; 6 (Heavy):</em> targets 2 or 3 reps</li>
             </ul>
           </li>
-          <li><strong>Conservative Rounding &amp; Rep Pick:</strong> Target weights always round <em>down</em> to your gym's increments (<strong>Home:</strong> 1 kg barbell / 4–41.5 kg in 1.5 kg dumbbell steps; <strong>Work:</strong> 2.5 kg barbell &amp; dumbbells). Within each phase's rep range, the app picks whichever rep count gives a rounded-down weight whose implied 1RM is closest to your Training Max.</li>
-          <li><strong>Working Sets &amp; Notes:</strong> 2 sets at <strong>RPE 8</strong> followed by 1 <strong>AMRAP</strong> set (RPE 10). When <strong>Include Barbell Rows</strong> is enabled, Deadlift drops to only its AMRAP working set. Each exported workout's note lists the workout name, working sets, and current Training Max for each lift in that session.</li>
-          <li><strong>Warmup Sets:</strong> Barbell lifts start with the empty bar (20 kg; Deadlift jumps to 70 kg first), step up by phase rounded to 10 kg (one fewer warmup on Middle/Heavy OHP &amp; Barbell Row; max 3 loaded warmups on Bench), enforce non-increasing jumps with a minimum gap below working weight (5 kg for OHP; 10 kg for all other lifts) and plate-friendly final warmups, and stay under RPE 7 with at most 8 reps per set.</li>
+          <li><strong>Gym Rounding &amp; Rep Selection:</strong> Equipment (Barbell or Dumbbell) is inferred from logged weight increments. Target weights always round <em>down</em> conservatively (<strong>Home:</strong> 1 kg barbell / 4–41.5 kg in 1.5 kg dumbbell steps; <strong>Work:</strong> 2.5 kg barbell &amp; dumbbells), picking whichever rep count in the phase keeps implied 1RM closest to your Training Max.</li>
+          <li><strong>Working Sets &amp; Export Notes:</strong> 2 sets at your chosen <strong>Working Set RPE</strong> (6–9, default 8) followed by 1 final AMRAP set (<code>+</code>). By default the final set uses the phase's target reps at RPE 10; <strong>Match Final Set Reps</strong> matches sets 1–2's reps, drops RPE 10, and exports an <code>AMRAP</code> set note instead. Enabling <strong>Include Barbell Rows</strong> reduces Deadlift to only its final AMRAP working set. Exported workout notes record the session title, gym, working sets, and current Training Max per lift.</li>
+          <li><strong>Warmup Sets:</strong> Barbell lifts start with the empty bar (20 kg; Deadlift jumps to 70 kg first), step up by phase rounded to 10 kg (one fewer warmup on Middle/Heavy OHP &amp; Barbell Row; max 3 loaded warmups on Bench), enforce non-increasing jumps with a minimum gap below working weight (5 kg for OHP; 10 kg for all other lifts) and plate-friendly final warmups (ending in <code>0</code>, matching the working weight's trailing digit, or ending in <code>5</code>), capped at 8 reps and RPE &lt; 7.</li>
         </ul>
       </section>
     </div>
@@ -91,21 +92,42 @@
       <button id="options-close-btn" type="button" class="help-close-button" aria-label="Close">×</button>
     </div>
     <div class="help-dialog-body">
-      <label class="option-row" for="option-start-with">
+      <div class="option-row option-row-stacked">
         <span class="option-text">
-          <strong>Starting Day</strong>
-          <span class="option-desc">Choose which workout starts the 6-session block.</span>
+          <strong id="option-start-with-label">Starting Day</strong>
+          <span class="option-desc">First workout of the block.</span>
         </span>
-        <select id="option-start-with" class="option-select">
-          <option value="bench">Bench</option>
-          <option value="ohp">OHP</option>
-        </select>
+        <div id="option-start-with" class="segmented-control" role="group" aria-labelledby="option-start-with-label">
+          <button type="button" class="segmented-btn" data-value="bench" aria-pressed="true">Bench</button>
+          <button type="button" class="segmented-btn" data-value="ohp" aria-pressed="false">OHP</button>
+        </div>
+      </div>
+
+      <div class="option-row option-row-stacked">
+        <span class="option-text">
+          <strong id="option-working-rpe-label">Working Set RPE</strong>
+          <span class="option-desc">Target RPE for the first two working sets.</span>
+        </span>
+        <div id="option-working-rpe" class="segmented-control" role="group" aria-labelledby="option-working-rpe-label">
+          <button type="button" class="segmented-btn" data-value="6" aria-pressed="false">6</button>
+          <button type="button" class="segmented-btn" data-value="7" aria-pressed="false">7</button>
+          <button type="button" class="segmented-btn" data-value="8" aria-pressed="true">8</button>
+          <button type="button" class="segmented-btn" data-value="9" aria-pressed="false">9</button>
+        </div>
+      </div>
+
+      <label class="option-row" for="option-match-final-reps">
+        <span class="option-text">
+          <strong>Match Final Set Reps</strong>
+          <span class="option-desc">Use working-set reps on the final set with an AMRAP note instead of RPE 10.</span>
+        </span>
+        <input id="option-match-final-reps" type="checkbox" class="option-checkbox">
       </label>
 
       <label class="option-row" for="option-include-rows">
         <span class="option-text">
           <strong>Include Barbell Rows</strong>
-          <span class="option-desc">Adds Barbell Row after Deadlifts and reduces Deadlifts to 1 AMRAP working set.</span>
+          <span class="option-desc">Add Barbell Row after Deadlift and reduce Deadlift to a single AMRAP working set.</span>
         </span>
         <input id="option-include-rows" type="checkbox" class="option-checkbox">
       </label>
@@ -113,7 +135,7 @@
       <label class="option-row" for="option-show-graphs">
         <span class="option-text">
           <strong>3-Month Progress Graphs</strong>
-          <span class="option-desc">Show an estimated 1RM chart for each lift in Recent Summary.</span>
+          <span class="option-desc">Show a 3-month chart for each lift in Recent Summary.</span>
         </span>
         <input id="option-show-graphs" type="checkbox" class="option-checkbox">
       </label>
@@ -121,13 +143,13 @@
       <label class="option-row" for="option-quick-copy">
         <span class="option-text">
           <strong>Quick Copy Buttons</strong>
-          <span class="option-desc">Show compact copy buttons for all 6 workouts above Recent Summary.</span>
+          <span class="option-desc">Show quick copy buttons for all 6 sessions above Recent Summary.</span>
         </span>
         <input id="option-quick-copy" type="checkbox" class="option-checkbox">
       </label>
     </div>
   </dialog>
 
-  <script type="module" src="script.js?v=57"></script>
+  <script type="module" src="script.js?v=60"></script>
 </body>
 </html>
