@@ -10,7 +10,7 @@ import {
   ALL_TRACKED_LIFTS,
   getLiftDisplayName,
   generateTrainingBlock,
-} from "./program.js?v=59";
+} from "./program.js?v=61";
 
 const csvFileInput = document.getElementById("csv-file");
 const uploadStatus = document.getElementById("upload-status");

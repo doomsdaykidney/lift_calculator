@@ -21,9 +21,10 @@ import {
   EQUIPMENT_PROFILES,
   estimateOneRepMaxRaw,
   calcTargetWeight,
+  maxRepsCalc,
   getRepsForRpe,
   calculateTrainingMax,
-} from "./calculator.js?v=3";
+} from "./calculator.js?v=44";
 import { FITNOTES_EXERCISE_KIND, buildFitNotesWorkout } from "./fitnotes.js?v=3";
 
 export const MAIN_LIFTS = Object.freeze([
@@ -456,7 +457,9 @@ export function generateTrainingBlock(
         };
       }
 
+      const maxReps = maxRepsCalc(stats.trainingMax, target.weight);
       const subMaxReps = Math.max(1, getRepsForRpe(validRpe, target.weight, stats.trainingMax));
+      const actualWorkingRpe = Math.min(10, 10 - Math.max(0, maxReps - subMaxReps));
       const profile = EQUIPMENT_PROFILES[profileId] || EQUIPMENT_PROFILES["home-barbell"];
       const warmupSets = generateWarmupSets({
         exerciseName: ex.name,
@@ -476,8 +479,8 @@ export function generateTrainingBlock(
       const workingSets = amrapOnly
         ? [finalSet]
         : [
-            { weight: target.weight, reps: subMaxReps, rpe: validRpe },
-            { weight: target.weight, reps: subMaxReps, rpe: validRpe },
+            { weight: target.weight, reps: subMaxReps, rpe: actualWorkingRpe },
+            { weight: target.weight, reps: subMaxReps, rpe: actualWorkingRpe },
             finalSet,
           ];
       const sets = [...warmupSets, ...workingSets];
@@ -493,6 +496,7 @@ export function generateTrainingBlock(
         trainingMax: stats.trainingMax,
         targetWeight: target.weight,
         subMaxReps,
+        workingRpe: actualWorkingRpe,
         amrapTargetReps: finalSetReps,
         implied1RM: target.implied1RM,
         sets,

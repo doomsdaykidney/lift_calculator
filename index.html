@@ -79,7 +79,7 @@
             </ul>
           </li>
           <li><strong>Gym Rounding &amp; Rep Selection:</strong> Equipment (Barbell or Dumbbell) is inferred from logged weight increments. Target weights always round <em>down</em> conservatively (<strong>Home:</strong> 1 kg barbell / 4–41.5 kg in 1.5 kg dumbbell steps; <strong>Work:</strong> 2.5 kg barbell &amp; dumbbells), picking whichever rep count in the phase keeps implied 1RM closest to your Training Max.</li>
-          <li><strong>Working Sets &amp; Export Notes:</strong> 2 sets at your chosen <strong>Working Set RPE</strong> (6–9, default 8) followed by 1 final AMRAP set (<code>+</code>). By default the final set uses the phase's target reps at RPE 10; <strong>Match Final Set Reps</strong> matches sets 1–2's reps, drops RPE 10, and exports an <code>AMRAP</code> set note instead. Enabling <strong>Include Barbell Rows</strong> reduces Deadlift to only its final AMRAP working set. Exported workout notes record the session title, gym, working sets, and current Training Max per lift.</li>
+          <li><strong>Working Sets &amp; Export Notes:</strong> 2 sets at your chosen <strong>Working Set RPE</strong> (6–9, default 8) followed by 1 final AMRAP set (<code>+</code>). Working sets floor at 1 rep, so on heavy days the exported RPE reflects the actual reps in reserve (for example, 1 rep on a 2-rep heavy set exports as RPE 9). By default the final set uses the phase's target reps at RPE 10; <strong>Match Final Set Reps</strong> matches sets 1–2's reps, drops RPE 10, and exports an <code>AMRAP</code> set note instead. Enabling <strong>Include Barbell Rows</strong> reduces Deadlift to only its final AMRAP working set. Exported workout notes record the session title, gym, working sets, and current Training Max per lift.</li>
           <li><strong>Warmup Sets:</strong> Barbell lifts start with the empty bar (20 kg; Deadlift jumps to 70 kg first), step up by phase rounded to 10 kg (one fewer warmup on Middle/Heavy OHP &amp; Barbell Row; max 3 loaded warmups on Bench), enforce non-increasing jumps with a minimum gap below working weight (5 kg for OHP; 10 kg for all other lifts) and plate-friendly final warmups (ending in <code>0</code>, matching the working weight's trailing digit, or ending in <code>5</code>), capped at 8 reps and RPE &lt; 7.</li>
         </ul>
       </section>
@@ -106,7 +106,7 @@
       <div class="option-row option-row-stacked">
         <span class="option-text">
           <strong id="option-working-rpe-label">Working Set RPE</strong>
-          <span class="option-desc">Target RPE for the first two working sets.</span>
+          <span class="option-desc">Target RPE for the first two working sets (adjusted upward if floored at 1 rep on heavy days).</span>
         </span>
         <div id="option-working-rpe" class="segmented-control" role="group" aria-labelledby="option-working-rpe-label">
           <button type="button" class="segmented-btn" data-value="6" aria-pressed="false">6</button>
@@ -150,6 +150,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="script.js?v=60"></script>
+  <script type="module" src="script.js?v=61"></script>
 </body>
 </html>
